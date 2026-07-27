@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Revisión Balanza</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#0F1B2D; --ink2:#1B2A40; --panel:#FFFFFF; --bg:#EAEEF3; --bg2:#F3F6FA;
+    --line:#D9E0EA; --line2:#E9EEF4; --muted:#697588; --text:#17222F;
+    --ok:#0E9F6E; --ok-bg:#E4F6EE;
+    --med:#C6820A; --med-bg:#FBF1DC;
+    --alto:#D42A38; --alto-bg:#FBE5E7;
+    --info:#2660A4; --info-bg:#E5EEF8;
+    --accent:#0C7A83; --accent2:#0E9AA5;
+    --shadow:0 1px 2px rgba(15,27,45,.06), 0 8px 24px rgba(15,27,45,.06);
+    --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:var(--sans);color:var(--text);background:var(--bg);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+  button{font-family:inherit;cursor:pointer}
+  .hidden{display:none !important}
+
+  /* ---------- Top bar ---------- */
+  header.topbar{
+    position:sticky;top:0;z-index:40;background:var(--ink);color:#EAF0F7;
+    display:flex;align-items:center;gap:18px;padding:12px 22px;border-bottom:1px solid #0a1220;
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand .mark{width:34px;height:34px;border-radius:8px;background:linear-gradient(150deg,var(--accent2),var(--accent));display:grid;place-items:center;font-weight:800;color:#fff;font-size:15px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+  .brand .txt b{font-size:15px;letter-spacing:.02em;color:#fff;display:block;line-height:1.1}
+  .brand .txt span{font-size:11px;color:#8ea3bd;letter-spacing:.14em;text-transform:uppercase}
+  .topbar .spacer{flex:1}
+  .clientsel{display:flex;align-items:center;gap:8px}
+  .clientsel label{font-size:11px;color:#8ea3bd;letter-spacing:.1em;text-transform:uppercase}
+  select#clientPicker{background:var(--ink2);color:#EAF0F7;border:1px solid #29394f;border-radius:8px;padding:8px 12px;font-family:inherit;font-size:13px;max-width:280px}
+  .tbtn{background:var(--ink2);color:#DCE6F2;border:1px solid #2b3d55;border-radius:8px;padding:8px 13px;font-size:12.5px;font-weight:550;display:inline-flex;align-items:center;gap:7px;transition:.15s}
+  .tbtn:hover{background:#243650;border-color:#3a516f}
+  .tbtn.primary{background:var(--accent);border-color:var(--accent2);color:#fff}
+  .tbtn.primary:hover{background:var(--accent2)}
+  .tbtn:disabled{opacity:.4;cursor:not-allowed}
+
+  main{max-width:1400px;margin:0 auto;padding:22px}
+
+  /* ---------- Dropzone ---------- */
+  #welcome{padding:40px 22px}
+  .dz{background:var(--panel);border:2px dashed var(--line);border-radius:16px;padding:54px 28px;text-align:center;transition:.18s;box-shadow:var(--shadow)}
+  .dz.drag{border-color:var(--accent);background:#F1FBFB}
+  .dz .big{width:64px;height:64px;border-radius:16px;background:var(--accent);display:grid;place-items:center;margin:0 auto 18px;color:#fff}
+  .dz h2{font-size:22px;margin-bottom:8px}
+  .dz p{color:var(--muted);max-width:560px;margin:0 auto 22px;font-size:14px}
+  .dz .sheets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:26px;max-width:720px;margin-left:auto;margin-right:auto}
+  .chip{font-size:11.5px;padding:5px 11px;border-radius:20px;background:var(--bg2);border:1px solid var(--line);color:var(--muted);font-family:var(--mono)}
+  .chip b{color:var(--text)}
+
+  /* ---------- Client header ---------- */
+  .cliente-head{background:linear-gradient(180deg,#fff, #fbfdff);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow);margin-bottom:16px}
+  .cliente-head .row1{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  .cliente-head h2{font-size:20px}
+  .cliente-head .rfc{font-family:var(--mono);color:var(--muted);font-size:12.5px;margin-top:2px;letter-spacing:.03em}
+  .meta{display:flex;gap:26px;flex-wrap:wrap;margin-left:auto}
+  .meta .m{min-width:76px}
+  .meta .m .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+  .meta .m .v{font-weight:650;font-size:15px;margin-top:2px}
+  .meta .m .v.mono{font-family:var(--mono)}
+
+  /* ---------- Semáforo ---------- */
+  .semaforo{margin-top:16px;border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:15px;border:1px solid transparent;font-weight:600}
+  .semaforo .dot{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:0 0 0 4px rgba(255,255,255,.6)}
+  .semaforo.ok{background:var(--ok-bg);border-color:#bfe8d6;color:#0a6b4a}
+  .semaforo.ok .dot{background:var(--ok)}
+  .semaforo.no{background:var(--alto-bg);border-color:#f2c4c9;color:#a01a26}
+  .semaforo.no .dot{background:var(--alto);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(212,42,56,.18)}50%{box-shadow:0 0 0 8px rgba(212,42,56,.05)}}
+  .semaforo .sub{font-weight:450;color:inherit;opacity:.85;font-size:12.5px}
+
+  /* ---------- KPI grid ---------- */
+  .kpigrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:20px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px 16px;box-shadow:var(--shadow);cursor:pointer;transition:.15s;position:relative;overflow:hidden}
+  .kpi:hover{transform:translateY(-2px);box-shadow:0 6px 22px rgba(15,27,45,.12);border-color:#c4d0de}
+  .kpi .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .kpi .name{font-size:12.5px;font-weight:600;color:var(--ink)}
+  .kpi .big{font-family:var(--mono);font-size:30px;font-weight:600;margin:8px 0 2px;letter-spacing:-.02em}
+  .kpi .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .kpi .foot{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:10px;border-top:1px solid var(--line2);font-size:12px}
+  .kpi .foot .imp{font-family:var(--mono);font-weight:600}
+  .kpi .accentbar{position:absolute;left:0;top:0;bottom:0;width:4px}
+
+  .badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:650;padding:3px 9px;border-radius:20px;letter-spacing:.02em;white-space:nowrap}
+  .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .b-ok{background:var(--ok-bg);color:var(--ok)}
+  .b-med{background:var(--med-bg);color:var(--med)}
+  .b-alto{background:var(--alto-bg);color:var(--alto)}
+  .b-info{background:var(--info-bg);color:var(--info)}
+  .b-grey{background:#eef1f5;color:#6b7684}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex;gap:3px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:18px;position:sticky;top:59px;background:var(--bg);z-index:30;padding-top:2px}
+  .tab{padding:9px 14px;font-size:13px;font-weight:550;color:var(--muted);border:none;background:none;border-bottom:2.5px solid transparent;margin-bottom:-1px;border-radius:6px 6px 0 0}
+  .tab:hover{color:var(--ink);background:var(--bg2)}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:650}
+  .tab .cnt{font-family:var(--mono);font-size:11px;background:#dde5ee;color:#4b5a6d;border-radius:10px;padding:1px 7px;margin-left:6px}
+  .tab.active .cnt{background:var(--accent);color:#fff}
+
+  /* ---------- Panels & tables ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:18px}
+  .panel-head{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+  .panel-head h3{font-size:15px}
+  .panel-head .desc{font-size:12px;color:var(--muted)}
+  .panel-head .tools{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .search{border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:13px;font-family:inherit;min-width:180px;background:var(--bg2)}
+  .search:focus{outline:none;border-color:var(--accent);background:#fff}
+  select.filt{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px;font-family:inherit;background:var(--bg2)}
+
+  .modstat{display:flex;gap:22px;padding:12px 18px;background:var(--bg2);border-bottom:1px solid var(--line2);flex-wrap:wrap}
+  .modstat .s .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .modstat .s .v{font-family:var(--mono);font-weight:600;font-size:16px;margin-top:1px}
+
+  .tbl-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  thead th{position:sticky;top:0;background:#F5F8FB;text-align:left;font-weight:600;color:#41505f;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+  tbody td{padding:9px 12px;border-bottom:1px solid var(--line2);vertical-align:top}
+  tbody tr:hover{background:#F7FAFD}
+  td.num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.uuid{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  td.strong{font-weight:600}
+  tr.crit{background:#fef6f7}
+  tr.crit:hover{background:#fdeef0}
+  .obs{color:var(--muted);font-size:11.5px;max-width:340px}
+  .empty{padding:40px;text-align:center;color:var(--muted)}
+
+  /* comparativo */
+  .cmp td.num{font-weight:600}
+  .cmp .cli{font-weight:600}
+
+  /* reglas */
+  .reglas{padding:6px 22px 22px}
+  .reglas .rule{padding:14px 0;border-bottom:1px solid var(--line2)}
+  .reglas .rule:last-child{border-bottom:none}
+  .reglas .rule h4{font-size:13.5px;margin-bottom:4px;color:var(--ink)}
+  .reglas .rule p{margin:0;color:var(--muted);font-size:12.5px}
+  .reglas code{background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:var(--mono);font-size:11.5px;color:var(--ink)}
+
+  .footnote{color:var(--muted);font-size:11.5px;text-align:center;padding:10px 0 30px}
+  @media (max-width:640px){ .meta{margin-left:0;gap:16px} main{padding:14px} }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mark">B</div>
+    <div class="txt"><b>Dashboard Revisión</b><span>Balanza</span></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="clientsel" id="clientSelWrap" style="display:none">
+    <label>Cliente</label>
+    <select id="clientPicker" onchange="switchClient(this.value)"></select>
+  </div>
+  <button class="tbtn" id="addBtn" style="display:none" onclick="fileInput.click()">＋ Cargar otro</button>
+  <button class="tbtn" id="exportBtn" style="display:none" onclick="exportCurrent()">⭳ Exportar cruces</button>
+  <button class="tbtn" id="printBtn" style="display:none" onclick="window.print()">Imprimir</button>
+  <input type="file" id="fileInput" accept=".xlsx,.xlsm,.xls" style="display:none" multiple>
+</header>
+
+<!-- Welcome / dropzone -->
+<div id="welcome">
+  <div class="dz" id="dropzone">
+    <div class="big"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+    <h2>Sube el archivo de revisión del cliente</h2>
+    <p>Arrastra aquí (o haz clic para elegir) el libro de Excel del cierre. El tablero lee las hojas fuente, corre el motor de cruces y muestra todos los módulos consolidados. Puedes cargar varios clientes y compararlos.</p>
+    <button class="tbtn primary" onclick="fileInput.click()" style="padding:11px 22px;font-size:14px">Elegir archivo .xlsx</button>
+    <div class="sheets">
+      <span class="chip">Datos fuente:</span>
+      <span class="chip"><b>Raw_Recibidos</b></span><span class="chip"><b>Raw_Emitidos</b></span>
+      <span class="chip"><b>Raw_CP_*</b></span><span class="chip"><b>Raw_Nomina</b></span>
+      <span class="chip"><b>Raw_Bancos</b></span><span class="chip"><b>Raw_Balanza</b></span>
+      <span class="chip"><b>Raw_Auxiliar</b></span><span class="chip"><b>CONFIG</b></span><span class="chip"><b>CAT_USO_CFDI</b></span>
+    </div>
+    <div class="sheets" style="margin-top:12px">
+      <span class="chip" style="background:#eef7f7;border-color:#cfe8e8">Se genera:</span>
+      <span class="chip">Dashboard</span><span class="chip">CFDI Recibidos</span><span class="chip">CFDI Emitidos</span>
+      <span class="chip">Bancos</span><span class="chip">Complementos</span><span class="chip">Balanza</span><span class="chip">Checklist</span>
+    </div>
+  </div>
+  <div id="loadErr" style="max-width:640px;margin:18px auto 0;color:var(--alto);font-size:13px;text-align:center"></div>
+</div>
+
+<!-- App -->
+<main id="app" class="hidden"></main>
+
+<script>
+"use strict";
+/* =====================================================================
+   SRC-CTC · Tablero de Revisión Contable
+   Motor de cruces por reglas (transparente y multi-cliente).
+   ===================================================================== */
+
+const fileInput = document.getElementById('fileInput');
+const dropzone  = document.getElementById('dropzone');
+const clients = {};          // id -> parsed+computed client object
+let currentId = null;
+let activeTab = 'resumen';
+
+/* ---------------- helpers ---------------- */
+const norm = s => (s==null?'':String(s)).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/[\s_\-\.]+/g,'');
+const numOf = v => {
+  if (v==null) return 0;
+  if (typeof v==='number') return isFinite(v)?v:0;
+  const s=String(v).replace(/[$,\s]/g,'').replace(/[()]/g,m=>m==='('?'-':'');
+  const n=parseFloat(s); return isFinite(n)?n:0;
+};
+const hasNum = v => v!=null && String(v).trim()!=='' && String(v).trim()!==' ' && !isNaN(numOf(v)) && numOf(v)!==0;
+const money = n => (numOf(n)<0?'-':'')+'$'+Math.round(Math.abs(numOf(n))).toLocaleString('es-MX');
+const money0 = n => (numOf(n)<0?'-':'')+'$'+Math.round(Math.abs(numOf(n))).toLocaleString('es-MX');
+const MESES={enero:1,febrero:2,marzo:3,abril:4,mayo:5,junio:6,julio:7,agosto:8,septiembre:9,setiembre:9,octubre:10,noviembre:11,diciembre:12};
+function monthNum(s){ s=String(s||'').toLowerCase(); for(const k in MESES){ if(s.includes(k)) return MESES[k]; } const m=s.match(/(^|\D)(0?[1-9]|1[0-2])(\D|$)/); return m?+m[2]:0; }
+const intfmt = n => Number(n||0).toLocaleString('es-MX');
+const esc = s => (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function fmtDate(v){
+  if(v==null||v==='') return '';
+  if(v instanceof Date && !isNaN(v)) return v.toISOString().slice(0,10);
+  if(typeof v==='number' && v>10000 && v<80000){ // excel serial
+    const d=new Date(Date.UTC(1899,11,30)+v*86400000); return d.toISOString().slice(0,10);
+  }
+  const s=String(v); const m=s.match(/\d{4}-\d{2}-\d{2}/); return m?m[0]:s.slice(0,16);
+}
+const usoCode = v => { const m=String(v||'').trim().match(/^([A-Za-z]{1,3}\d{1,2})/); return m?m[1].toUpperCase():''; };
+
+/* find a sheet by any of the candidate names (tolerant), optionally excluding stems */
+function findSheet(wb, cands, excludes){
+  excludes=(excludes||[]).map(norm);
+  const map={}; wb.SheetNames.forEach(n=>map[norm(n)]=n);
+  const bad=k=>excludes.some(e=>e&&k.includes(e));
+  for(const c of cands){ const nc=norm(c); if(map[nc]&&!bad(nc)) return wb.Sheets[map[nc]]; } // exacto
+  for(const c of cands){ const nc=norm(c);                                                     // parcial
+    const key=Object.keys(map).find(k=>!bad(k)&&(k.includes(nc)||(nc.length>=4&&nc.includes(k))));
+    if(key) return wb.Sheets[map[key]];
+  }
+  return null;
+}
+/* inferir cliente y periodo desde los títulos (CONTPAQ) cuando no hay hoja CONFIG */
+const MES_ABBR={ene:'Enero',feb:'Febrero',mar:'Marzo',abr:'Abril',may:'Mayo',jun:'Junio',jul:'Julio',ago:'Agosto',sep:'Septiembre',oct:'Octubre',nov:'Noviembre',dic:'Diciembre'};
+function inferMeta(wb){
+  const meta={};
+  for(const sn of wb.SheetNames){
+    const ws=wb.Sheets[sn]; const rows=(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:null,blankrows:false})||[]).slice(0,6);
+    for(const r of rows){ for(const cell of (r||[])){ if(cell==null) continue; const s=String(cell);
+      if(!meta.cliente){ const m=s.match(/([A-ZÁÉÍÓÚÑ0-9&\.\, ]+?\s+S\.?\s*A\.?(?:\s*DE\s*C\.?\s*V\.?| ?P\.?I\.?)?|[A-ZÁÉÍÓÚÑ0-9&\.\, ]+?\s+S\.?\s*DE\s*R\.?\s*L\.?)/i);
+        if(m && m[1].trim().length>4 && !/contpaq/i.test(m[1])) meta.cliente=m[1].replace(/\s+/g,' ').trim(); }
+      if(!meta.mes){ const m=s.match(/(?:al|del)\s+\d{1,2}\/(\w{3})\/(\d{4})/i); if(m){ const ab=m[1].slice(0,3).toLowerCase(); if(MES_ABBR[ab]){ meta.mes=MES_ABBR[ab]; meta.ejercicio=+m[2]; } } }
+      if(!meta.ejercicio){ const m=s.match(/ejercicio\s*(\d{4})/i)||s.match(/\b(20\d{2})\b/); if(m) meta.ejercicio=+m[1]; }
+    }}
+    if(meta.cliente&&meta.mes) break;
+  }
+  return meta;
+}
+const aoa = ws => ws? XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false}) : [];
+/* build header index map from a header row */
+function hmap(row){ const m={}; (row||[]).forEach((h,i)=>{ if(h!=null&&String(h).trim()!=='') m[norm(h)]=i; }); return m; }
+function gv(row,map,names){ for(const n of names){ const i=map[norm(n)]; if(i!=null&&row[i]!=null) return row[i]; } return null; }
+
+/* ---------------- parsing ---------------- */
+function parseConfig(ws){
+  const rows=aoa(ws), cfg={materialidad:1000,tasaIVA:0.16};
+  const want={cliente:'cliente',rfc:'rfc',ejercicio:'ejercicio',mes:'mes',materialidad:'materialidad',tasaiva:'tasaiva',responsable:'responsable',fecharevision:'fecharevision'};
+  rows.forEach(r=>{
+    if(!r||r[0]==null) return; const k=norm(r[0]); const v=r[1];
+    if(k.startsWith('cliente')) cfg.cliente=v;
+    else if(k==='rfc') cfg.rfc=v;
+    else if(k.startsWith('ejercicio')) cfg.ejercicio=v;
+    else if(k==='mes') cfg.mes=v;
+    else if(k.startsWith('materialidad')) cfg.materialidad=numOf(v)||1000;
+    else if(k.startsWith('tasaiva')) cfg.tasaIVA=numOf(v)||0.16;
+    else if(k.startsWith('responsable')) cfg.responsable=v;
+    else if(k.startsWith('fecharevision')) cfg.fechaRevision=fmtDate(v);
+  });
+  return cfg;
+}
+function parseCatalog(ws){
+  const rows=aoa(ws); if(!rows.length) return {};
+  const m=hmap(rows[0]); const cat={};
+  for(let i=1;i<rows.length;i++){ const r=rows[i]; if(!r) continue;
+    const code=usoCode(gv(r,m,['Uso CFDI','UsoCFDI','uso'])); if(!code) continue;
+    cat[code]={
+      desc:gv(r,m,['Descripción SAT','Descripcion SAT']),
+      clasif:gv(r,m,['Clasificación CTC','Clasificacion CTC','clasificacion']),
+      cuenta:gv(r,m,['Cuenta esperada']),
+      riesgo:gv(r,m,['Riesgo base','riesgo']),
+      obs:gv(r,m,['Observación de revisión','Observacion de revision','observacion'])
+    };
+  }
+  return cat;
+}
+/* auxiliary ledger -> detailed movements with account context */
+const normRef = s => String(s||'').toUpperCase().replace(/^F-/,'').replace(/[^A-Z0-9]/g,'');
+const normName = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function accType(code,name){
+  const n=String(name||'').toLowerCase(); const g=String(code||'')[0];
+  if(/banco/.test(n)||/^102/.test(code)) return 'Banco';
+  if(/client/.test(n)||/^105/.test(code)) return 'Cliente';
+  if(/proveedor/.test(n)||/^20[01]/.test(code)) return 'Proveedor';
+  if(/inventario/.test(n)||/^115/.test(code)) return 'Inventario';
+  if(/iva/.test(n)&&/(acredit|pendiente)/.test(n)) return 'IVA acreditable';
+  if(/iva/.test(n)&&/traslad/.test(n)) return 'IVA trasladado';
+  if(/sueld|salario|n[oó]mina/.test(n)) return 'Sueldos';
+  if(g==='4') return 'Ingreso';
+  if(g==='5') return 'Costo';
+  if(g==='6'||g==='7') return 'Gasto';
+  if(/provisi/.test(n)) return 'Provisión';
+  if(/imss|infonavit|sar|reten|isr|impuesto|isn/.test(n)) return 'Impuestos';
+  return 'Otro';
+}
+function parseLedger(ws){
+  const rows=aoa(ws); let ci=-1,ai=-1,ri=-1,coi=3;
+  for(const r of rows){ if(!r) continue;
+    for(let i=0;i<r.length;i++){ const c=norm(r[i]);
+      if(c==='cargos')ci=i; if(c==='abonos')ai=i; if(c.startsWith('ref'))ri=i; if(c.includes('oncepto'))coi=i; }
+    if(ci>=0&&ai>=0) break; }
+  if(ci<0){ci=5;ai=6;ri=4;coi=3;}
+  const accRe=/^\s*\d{3}-\d{2,3}-\d{3}\s*$/;
+  const movs=[], byRef={}, byAmt={}, amounts={}; let cur={code:'',name:''};
+  rows.forEach(r=>{ if(!r) return;
+    const c0=r[0]!=null?String(r[0]).trim():'';
+    if(accRe.test(c0)){ cur={code:c0.replace(/\s+/g,''), name:r[1]!=null?String(r[1]).trim():''}; return; }
+    const ref=ri>=0&&r[ri]!=null?String(r[ri]).trim():'';
+    if(/^t\s*o\s*t\s*a\s*l/i.test(ref)||/total/i.test(ref)) return;
+    const car=numOf(r[ci]), abo=numOf(r[ai]);
+    if(!ref && car===0 && abo===0) return;
+    const concepto=coi<r.length&&r[coi]!=null?String(r[coi]).trim():'';
+    if(!cur.code) return; // movimiento sin cuenta asignada (antes del primer encabezado)
+    const fecha=r[0]!=null?String(r[0]).trim():'';
+    const mov={code:cur.code, acc:cur.name, type:accType(cur.code,cur.name), fecha, ref, nref:normRef(ref), concepto, car, abo};
+    const idx=movs.push(mov)-1;
+    if(mov.nref){ (byRef[mov.nref]=byRef[mov.nref]||[]).push(idx); }
+    [car,abo].forEach(v=>{ if(v){ const k=Math.round(v*100)/100; (byAmt[k]=byAmt[k]||[]).push(idx); amounts[k]=(amounts[k]||0)+1; } });
+  });
+  return {movs, byRef, byAmt, amounts, count:movs.length};
+}
+const inLedger = (led,amount)=> !!led.amounts[Math.round(numOf(amount)*100)/100];
+
+/* locate the accounts where a document was registered */
+function traceDoc(doc, led){
+  const key=((doc.serie||'')+(doc.folio||'')).toUpperCase().replace(/[^A-Z0-9]/g,'');
+  let idxs = key && led.byRef[key] ? [...led.byRef[key]] : [];
+  if(!idxs.length){ // fallback: amount + counterparty name
+    const amts=[doc.total,doc.subtotal,doc.iva].map(v=>Math.round(numOf(v)*100)/100).filter(Boolean);
+    const nk=normName(doc.parte||doc.beneficiario); const seen=new Set();
+    amts.forEach(a=>(led.byAmt[a]||[]).forEach(i=>{ const mv=led.movs[i]; const cn=normName(mv.concepto);
+      if(!nk || (nk.length>4 && cn.includes(nk.slice(0,8))) || (cn.length>4 && nk.includes(cn.slice(0,8)))){ if(!seen.has(i)){seen.add(i);idxs.push(i);} }
+    }));
+  }
+  const accs={};
+  idxs.forEach(i=>{ const mv=led.movs[i]; if(!accs[mv.code])accs[mv.code]={code:mv.code,name:mv.acc,type:mv.type,car:0,abo:0}; accs[mv.code].car+=mv.car; accs[mv.code].abo+=mv.abo; });
+  return Object.values(accs).sort((a,b)=>a.code.localeCompare(b.code));
+}
+const cuentaTxt = accs => accs.length? accs.slice(0,4).map(a=>a.code+' '+a.type).join(' · ')+(accs.length>4?' …':'') : '—';
+
+/* wide CFDI sheet -> normalized records */
+function parseCFDI(ws, side){ // side: 'rec' | 'emi'
+  const rows=aoa(ws); if(rows.length<2) return [];
+  const m=hmap(rows[0]); const out=[];
+  const nameCol = side==='rec'? ['Nombre Emisor'] : ['Nombre Receptor'];
+  const rfcCol  = side==='rec'? ['RFC Emisor']    : ['RFC Receptor'];
+  for(let i=1;i<rows.length;i++){ const r=rows[i]; if(!r) continue;
+    const uuid=gv(r,m,['UUID']); if(!uuid) continue;
+    out.push({
+      uuid, estado:gv(r,m,['Estado SAT'])||'',
+      fecha:fmtDate(gv(r,m,['Fecha Emision','FechaEmisionXML','Fecha Timbrado'])),
+      parte:gv(r,m,nameCol)||'', rfc:gv(r,m,rfcCol)||'',
+      serie:gv(r,m,['Serie'])||'', folio:gv(r,m,['Folio'])||'',
+      uso:gv(r,m,['UsoCFDI','Uso CFDI'])||'',
+      metodo:gv(r,m,['Metodo de Pago','MetodoDePago'])||'',
+      conceptos:gv(r,m,['Conceptos'])||'',
+      subtotal:numOf(gv(r,m,['SubTotal','Subtotal'])),
+      iva:numOf(gv(r,m,['IVA 16 Importe','Total Trasladados','IVA 16'])),
+      total:numOf(gv(r,m,['Total','TotalOriginalXML']))
+    });
+  }
+  return out;
+}
+function parseCP(ws, side){
+  const rows=aoa(ws); if(rows.length<2) return [];
+  const m=hmap(rows[0]); const out=[];
+  const nameCol = side==='emi'? ['Nombre Receptor','Nombre Emisor'] : ['Nombre Emisor','Nombre Receptor'];
+  const rfcCol  = side==='emi'? ['RFC Receptor','RFC Emisor'] : ['RFC Emisor','RFC Receptor'];
+  for(let i=1;i<rows.length;i++){ const r=rows[i]; if(!r) continue;
+    const uuid=gv(r,m,['UUID']); if(!uuid) continue;
+    out.push({
+      uuid, estado:gv(r,m,['Estado SAT'])||'',
+      fecha:fmtDate(gv(r,m,['FechaPago','Fecha Emision'])),
+      parte:gv(r,m,nameCol)||'', rfc:gv(r,m,rfcCol)||'',
+      serie:gv(r,m,['Serie'])||'', folio:gv(r,m,['Folio'])||'',
+      monto:numOf(gv(r,m,['Monto']))
+    });
+  }
+  return out;
+}
+function parseBancos(ws){
+  const rows=aoa(ws); let hi=-1;
+  for(let i=0;i<rows.length;i++){ const set=(rows[i]||[]).map(norm);
+    if(set.includes('egresos')&&set.includes('ingresos')){hi=i;break;} }
+  if(hi<0) return [];
+  const m=hmap(rows[hi]); const out=[];
+  for(let i=hi+1;i<rows.length;i++){ const r=rows[i]; if(!r) continue;
+    const ben=gv(r,m,['BENEFICIARIO','Beneficiario']); const op=gv(r,m,['OPERACIÓN','OPERACION','Operacion']);
+    const eg=numOf(gv(r,m,['EGRESOS','Egresos'])); const ing=numOf(gv(r,m,['INGRESOS','Ingresos']));
+    if(!ben && !op && eg===0 && ing===0) continue;
+    out.push({
+      fecha:fmtDate(gv(r,m,['FECHA','Fecha'])), operacion:op||'', beneficiario:ben||'',
+      folio:gv(r,m,['FOLIO','Folio'])||'', concepto:gv(r,m,['DESCRIPTIVO','CONCEPTO','Concepto'])||'',
+      egresos:eg, ingresos:ing, importe:Math.abs(eg||0)+Math.abs(ing||0)
+    });
+  }
+  return out;
+}
+function parseBalanza(ws){
+  const rows=aoa(ws); const out=[];
+  const re=/^\s*\d{3}-\d{2,3}-\d{3}\s*$/;
+  rows.forEach(r=>{ if(!r) return; const code=r[0]!=null?String(r[0]).trim():'';
+    if(!re.test(code)) return;
+    const iniD=numOf(r[2]),iniA=numOf(r[3]),car=numOf(r[4]),abo=numOf(r[5]),actD=numOf(r[6]),actA=numOf(r[7]);
+    const parts=code.split('-'); const leaf=parts[parts.length-1]!=='000';
+    out.push({code, nombre:r[1]||'', iniD,iniA,car,abo,actD,actA, saldo:actD-actA, leaf});
+  });
+  return out;
+}
+function parseNomina(ws){
+  const rows=aoa(ws); if(rows.length<2) return [];
+  const m=hmap(rows[0]); const out=[];
+  for(let i=1;i<rows.length;i++){ const r=rows[i]; if(!r) continue;
+    const uuid=gv(r,m,['UUID']); if(!uuid) continue;
+    out.push({
+      uuid, estado:gv(r,m,['Estado SAT'])||'',
+      fecha:fmtDate(gv(r,m,['FechaPago','Fecha Emision'])),
+      receptor:gv(r,m,['Nombre Receptor'])||'', rfc:gv(r,m,['RFC Receptor'])||'',
+      perc:numOf(gv(r,m,['TotalPercepciones'])), ded:numOf(gv(r,m,['TotalDeducciones'])),
+      total:numOf(gv(r,m,['Total']))
+    });
+  }
+  return out;
+}
+
+/* ---------------- cross engine ---------------- */
+function classify(uso, cat){
+  const code=usoCode(uso); const c=cat[code]||{};
+  return {code, clasif:c.clasif||'Revisión manual', cuenta:c.cuenta||'Cuenta según naturaleza',
+          riesgoBase:c.riesgo||'Medio', obs:c.obs||''};
+}
+function crossRecibidos(recs, led, cat){
+  return recs.map(r=>{
+    const cl=classify(r.uso,cat); const accs=traceDoc(r,led);
+    const prov=accs.filter(a=>['Proveedor','Gasto','Inventario','Costo','Sueldos','Impuestos'].includes(a.type));
+    const bank=accs.filter(a=>a.type==='Banco');
+    let estatus,riesgo,obs;
+    if(/cancel/i.test(r.estado)){ estatus='Cancelado (control)'; riesgo='Bajo';
+      obs='CFDI cancelado: el efecto contable debe quedar en $0.00.'; }
+    else if(prov.length){ estatus='Registrado'; riesgo='Bajo';
+      obs='Provisionado en '+prov.map(a=>a.code+' '+a.type).join(', ')+'.'; }
+    else if(bank.length){ estatus='Solo pago (sin provisión)'; riesgo='Alto';
+      obs='Localizado en bancos pero sin provisión de gasto/proveedor: registro incompleto.'; }
+    else { estatus='No registrado'; riesgo='Alto';
+      obs='No se localizó en el auxiliar. Esperado en: '+cl.cuenta+' ('+cl.clasif+').'; }
+    return {...r, clasif:cl.clasif, cuenta:cl.cuenta, accs, cuentaTxt:cuentaTxt(accs), estatus, riesgo, obs};
+  });
+}
+function crossEmitidos(emis, led){
+  return emis.map(r=>{
+    const accs=traceDoc(r,led);
+    const ing=accs.filter(a=>['Ingreso','Cliente'].includes(a.type));
+    const bank=accs.filter(a=>a.type==='Banco');
+    let estatus,riesgo,obs;
+    if(/cancel/i.test(r.estado)){
+      const efecto=accs.reduce((s,a)=>s+Math.abs(a.car-a.abo),0);
+      estatus='Cancelado (verificar $0)'; riesgo= efecto>1?'Medio':'Bajo';
+      obs='Regla CTC: debe existir como control con provisión $0.00. Efecto neto localizado: '+money(efecto)+'.'; }
+    else if(ing.length){ estatus='Registrado'; riesgo='Bajo';
+      obs='Ingreso en '+ing.map(a=>a.code+' '+a.type).join(', ')+'. Validar IVA trasladado y cobro/'+(r.metodo||'')+'.'; }
+    else if(bank.length){ estatus='Cobro sin ingreso'; riesgo='Alto';
+      obs='Flujo en bancos sin reconocimiento de ingreso: registro incompleto.'; }
+    else { estatus='No registrado'; riesgo='Alto';
+      obs='Ingreso emitido sin registro localizado en el auxiliar.'; }
+    return {...r, accs, cuentaTxt:cuentaTxt(accs), estatus, riesgo, obs};
+  });
+}
+function crossBancos(mov, led){
+  return mov.map(r=>{
+    const accs=traceDoc({...r, total:r.importe}, led).filter(a=>a.type!=='Banco');
+    const found=inLedger(led,r.importe);
+    let estatus,riesgo,obs;
+    if(accs.length){ estatus='Registrado'; riesgo='Bajo'; obs='Contrapartida en '+accs.map(a=>a.code+' '+a.type).join(', ')+'.'; }
+    else if(found){ estatus='Registrado'; riesgo='Bajo'; obs='Importe localizado en el auxiliar.'; }
+    else { estatus='No localizado'; riesgo='Alto'; obs='Cargo/abono sin registro contable localizado.'; }
+    return {...r, accs, cuentaTxt:cuentaTxt(accs), estatus, riesgo, obs};
+  });
+}
+function crossComplementos(list, led){
+  return list.map(r=>{
+    const accs=traceDoc({...r, total:r.monto}, led);
+    const settle=accs.filter(a=>['Banco','Cliente','Proveedor'].includes(a.type));
+    let estatus,riesgo,obs;
+    if(/cancel/i.test(r.estado)){ estatus='Cancelado'; riesgo='Bajo'; obs='Complemento cancelado.'; }
+    else if(settle.length){ estatus='Aplicado'; riesgo='Bajo'; obs='Aplicado en '+settle.map(a=>a.code+' '+a.type).join(', ')+'.'; }
+    else { estatus='Revisar aplicación'; riesgo='Medio'; obs='Validar contra factura PPD y flujo en bancos.'; }
+    return {...r, accs, cuentaTxt:cuentaTxt(accs), estatus, riesgo, obs};
+  });
+}
+function crossBalanza(cuentas, materialidad){
+  return cuentas.map(c=>{
+    const flag=Math.abs(c.saldo)>materialidad;
+    return {...c, alerta:flag?'Revisar materialidad':'OK', riesgo:flag?'Medio':'Bajo'};
+  });
+}
+function crossNomina(list, led){
+  return list.map(r=>{
+    const found=inLedger(led,r.total)||inLedger(led,r.perc);
+    return {...r, estatus:found?'Registrado':'Revisar', riesgo:found?'Bajo':'Medio',
+            obs:found?'Recibo localizado en auxiliar.':'Verificar provisión de nómina y pago.'};
+  });
+}
+/* nómina mensual: neto del mes vs cuenta 210 de la BALANZA (provisión) y registro vs banco */
+function validaNomina(nomina, led, cfg, balanza){
+  const S=(arr,f)=>arr.reduce((s,x)=>s+numOf(f(x)),0);
+  const mn=monthNum(cfg.mes), yr=numOf(cfg.ejercicio)||0;
+  const ym = (mn&&yr)? (yr+'-'+String(mn).padStart(2,'0')) : '';
+  const inMonth=r=> ym ? String(r.fecha||'').slice(0,7)===ym : true;
+  const recibosMes = nomina.filter(inMonth);
+  const usados = recibosMes.length ? recibosMes : nomina;
+  const mesFiltrado = recibosMes.length>0 && recibosMes.length<nomina.length;
+  const netoMes = Math.round(S(usados,r=>r.total));
+  const percMes = Math.round(S(usados,r=>r.perc));
+
+  // cuenta 210 en la BALANZA: abonos = provisión creada, cargos = pago/aplicación registrada
+  const nm=a=>String(a.nombre||'').toLowerCase();
+  const bal210 = balanza.find(a=>/^210-01/.test(a.code))
+              || balanza.find(a=>/^210/.test(a.code)&&a.leaf)
+              || balanza.find(a=>/^210/.test(a.code))
+              || balanza.find(a=>/provisi/.test(nm(a))&&/sueld|salario|n[oó]mina/.test(nm(a)));
+  const found210 = !!bal210;
+  const provision = found210 ? Math.round(bal210.abo) : 0;      // provisión (abonos)
+  const pagoContable = found210 ? Math.round(bal210.car) : 0;   // aplicación/pago (cargos)
+  const cta210 = found210 ? bal210.code : '210 · no localizada';
+  const cta210nombre = found210 ? bal210.nombre : 'Provisión de sueldos y salarios x pagar';
+
+  // pago de nómina en banco
+  const pagoBanco = Math.round(led.movs.filter(m=>m.type==='Banco'&&/n[oó]mina/.test(String(m.concepto).toLowerCase()))
+                        .reduce((s,m)=>s+Math.max(m.car,m.abo),0));
+
+  const dif = netoMes - provision;
+  const cuadra = found210 && Math.abs(dif)<=1;
+
+  // asiento de nómina en la 210: provisión (abono) y pago (cargo)
+  const movs210 = led.movs.filter(m=>/^210/.test(m.code) || (/provisi/.test(String(m.acc).toLowerCase())&&/sueld|salario|n[oó]mina/.test(String(m.acc).toLowerCase())));
+  const provisionLeg = Math.round(movs210.reduce((s,m)=>s+m.abo,0)); // PROVISIÓN (abono)
+  const pagoLeg      = Math.round(movs210.reduce((s,m)=>s+m.car,0)); // PAGO (cargo)
+  const saldo210     = provisionLeg - pagoLeg;
+  const asiento = movs210.map(m=>({fecha:(fmtDate(m.fecha)||m.fecha||''), concepto:m.concepto, ref:m.ref,
+                                   car:Math.round(m.car), abo:Math.round(m.abo), leg:(m.abo>m.car?'Provisión':'Pago')}));
+  const provOKleg = Math.abs(provisionLeg-netoMes)<=1;
+  const pagoOKleg = Math.abs(pagoLeg-netoMes)<=1;
+  let asientoSt;
+  if(!found210) asientoSt={t:'Cuenta 210 no localizada',cls:'b-alto'};
+  else if(provOKleg && pagoOKleg && Math.abs(saldo210)<=1) asientoSt={t:'Provisionada y pagada',cls:'b-ok'};
+  else if(provOKleg && pagoLeg<=1) asientoSt={t:'Provisionada, pendiente de pago',cls:'b-med'};
+  else if(pagoOKleg && provisionLeg<=1) asientoSt={t:'Pagada sin provisión',cls:'b-alto'};
+  else asientoSt={t:'Asiento con diferencia',cls:'b-alto'};
+
+  // estatus del registro vs banco
+  let banco;
+  if(pagoBanco<=0) banco={t:'Sin pago en banco',cls:'b-med'};
+  else if(Math.abs(pagoBanco-pagoLeg)<=1 || Math.abs(pagoBanco-provision)<=1) banco={t:'Pago conciliado con banco',cls:'b-ok'};
+  else banco={t:'Diferencia vs banco',cls:'b-alto'};
+
+  const low=m=>String(m.acc||'').toLowerCase();
+  const movBy=t=>{ let c=0; led.movs.forEach(m=>{ if(t(m)) c+=Math.max(m.car,m.abo); }); return Math.round(c); };
+  const presencia=[
+    {concepto:'Gasto Sueldos y salarios', mov:movBy(m=>m.type==='Sueldos'&&/^6/.test(m.code))},
+    {concepto:'Retención ISR de sueldos', mov:movBy(m=>/ret/.test(low(m))&&/isr/.test(low(m)))},
+    {concepto:'Cuotas / retención IMSS', mov:movBy(m=>/imss/.test(low(m)))},
+    {concepto:'Impuesto sobre nómina (ISN)', mov:movBy(m=>/sobre n[oó]mina|isn/.test(low(m)))},
+  ].map(p=>({...p, st: p.mov>0.5 ? {t:'Registrado',cls:'b-ok'} : {t:'Falta',cls:'b-alto'}}));
+
+  return {mesEtiqueta:cfg.mes||'', mesFiltrado, recibosMes:usados.length, recibosTotal:nomina.length,
+          netoMes, percMes, provision, pagoContable, pagoBanco, cta210, cta210nombre, found210, dif, cuadra, banco, presencia,
+          asiento, provisionLeg, pagoLeg, saldo210, asientoSt, provOKleg, pagoOKleg,
+          provOK:cuadra, faltantes:presencia.filter(p=>p.mov<=0.5).length};
+}
+/* module KPIs */
+function kpi(rows, {crit, obsAmt}){
+  const total=rows.length;
+  const pend=rows.filter(crit).length;
+  const importe=rows.filter(crit).reduce((s,r)=>s+numOf(obsAmt(r)),0);
+  let riesgo='Bajo'; if(rows.some(r=>r.riesgo==='Alto')) riesgo='Alto'; else if(rows.some(r=>r.riesgo==='Medio')) riesgo='Medio';
+  const cumpl= total? (total-pend)/total : 1;
+  return {total,pend,importe,riesgo,cumpl};
+}
+
+/* =========== VALIDADOR DE AMARRES =========== */
+const sum = (arr,f)=>arr.reduce((s,x)=>s+numOf(f(x)),0);
+function amarreStatus(dif, materialidad, kind){
+  const d=Math.abs(dif);
+  if(d<=Math.max(0.5,materialidad)) return {t:'Cuadra', cls:'b-ok'};
+  return kind==='analitico' ? {t:'Revisar', cls:'b-med'} : {t:'Diferencia', cls:'b-alto'};
+}
+/* integridad interna de la balanza */
+function balanzaIntegridad(bal){
+  const tops=bal.filter(a=>/^\d00-00-000$/.test(a.code)); // totales generales
+  const sumCar=sum(tops,a=>a.car), sumAbo=sum(tops,a=>a.abo);
+  const sumD=sum(tops,a=>a.actD), sumA=sum(tops,a=>a.actA);
+  const breaks=[];
+  bal.forEach(a=>{ const calc=a.iniD-a.iniA+a.car-a.abo, real=a.actD-a.actA;
+    if(Math.abs(calc-real)>0.5) breaks.push({...a,dif:calc-real}); });
+  const integra = Math.abs(sumCar-sumAbo)<0.5 && Math.abs(sumD-sumA)<0.5 && breaks.length===0;
+  return {sumCar,sumAbo,difMov:sumCar-sumAbo, sumD,sumA,difSaldo:sumD-sumA, breaks, integra};
+}
+/* amarre CFDI registrados vs balanza */
+function amarreCFDIBalanza(recibidos, emitidos, bal, materialidad){
+  const recV=recibidos.filter(r=>!/cancel/i.test(r.estado));
+  const emiV=emitidos.filter(r=>!/cancel/i.test(r.estado));
+  const grp=d=>bal.find(a=>a.code===d+'00-00-000')||{car:0,abo:0};
+  const nameHas=(a,...ks)=>{const n=String(a.name||a.nombre||'').toLowerCase();return ks.every(k=>n.includes(k));};
+  const invAcc=bal.filter(a=>nameHas(a,'inventario'));
+  const gastoMov = grp('6').car + grp('7').car;
+  const ivaTrasAcc=bal.filter(a=>nameHas(a,'iva','traslad'));
+  const ivaAcrAcc =bal.filter(a=>String(a.nombre||'').toLowerCase().includes('iva') && (String(a.nombre||'').toLowerCase().includes('acredit')||String(a.nombre||'').toLowerCase().includes('pendiente')));
+  const lines=[
+    {concepto:'Ingresos (base)', kind:'hard', cfdi:sum(emiV,r=>r.subtotal), bal:grp('4').abo,
+     cuentas:'Grupo 4 · Ingresos (abonos)', nota:'Subtotal de CFDI emitidos vigentes contra ventas registradas. Debe cuadrar.'},
+    {concepto:'IVA trasladado', kind:'analitico', cfdi:sum(emiV,r=>r.iva), bal:sum(ivaTrasAcc,a=>a.abo),
+     cuentas:ivaTrasAcc.map(a=>a.code).join(', ')||'—', nota:'IVA de CFDI emitidos vs IVA trasladado. Las cuentas separan cobrado/no cobrado (PUE/PPD), por lo que puede haber diferencia a conciliar.'},
+    {concepto:'Compras / gastos (base)', kind:'analitico', cfdi:sum(recV,r=>r.subtotal), bal:sum(invAcc,a=>a.car)+gastoMov,
+     cuentas:(invAcc.map(a=>a.code).join(', ')||'—')+' + Gastos 6/7', nota:'Base de CFDI recibidos vs inventario y gastos. Excluye costo de ventas y provisiones internas: revisar diferencia.'},
+    {concepto:'IVA acreditable', kind:'analitico', cfdi:sum(recV,r=>r.iva), bal:sum(ivaAcrAcc,a=>a.car),
+     cuentas:ivaAcrAcc.map(a=>a.code).join(', ')||'—', nota:'IVA de CFDI recibidos vs IVA acreditable. Las cuentas separan pagado/pendiente: revisar diferencia.'},
+  ].map(l=>({...l, dif:l.cfdi-l.bal, st:amarreStatus(l.cfdi-l.bal, materialidad, l.kind)}));
+  return lines;
+}
+/* amarre CFDI vs bancos */
+function amarreCFDIBancos(recibidos, emitidos, bancos, materialidad){
+  const recV=recibidos.filter(r=>!/cancel/i.test(r.estado));
+  const emiV=emitidos.filter(r=>!/cancel/i.test(r.estado));
+  const bankIng=sum(bancos,b=>b.ingresos), bankEgr=sum(bancos,b=>b.egresos);
+  const emiPUE=emiV.filter(r=>/pue/i.test(r.metodo)), recPUE=recV.filter(r=>/pue/i.test(r.metodo));
+  // set de importes bancarios
+  const bset={}; bancos.forEach(b=>{ const k=Math.round((b.egresos||b.ingresos||b.importe)*100)/100; if(k)bset[k]=(bset[k]||0)+1; });
+  const inBank=t=>!!bset[Math.round(numOf(t)*100)/100];
+  const allV=[...recV.map(r=>({...r,tipo:'Recibido'})),...emiV.map(r=>({...r,tipo:'Emitido'}))];
+  const matched=allV.filter(r=>inBank(r.total)), unmatched=allV.filter(r=>!inBank(r.total));
+  const lines=[
+    {concepto:'Ingresos cobrados (PUE)', kind:'analitico', cfdi:sum(emiPUE,r=>r.total), banco:bankIng, cuentas:'Bancos · ingresos',
+     nota:'CFDI emitidos PUE vs ingresos en bancos. El total bancario incluye traspasos y cobros no facturados: revisar diferencia.'},
+    {concepto:'Egresos pagados (PUE)', kind:'analitico', cfdi:sum(recPUE,r=>r.total), banco:bankEgr, cuentas:'Bancos · egresos',
+     nota:'CFDI recibidos PUE vs egresos en bancos. El total bancario incluye impuestos, comisiones y traspasos: revisar diferencia.'},
+  ].map(l=>({...l, dif:l.cfdi-l.banco, st:amarreStatus(l.cfdi-l.banco, materialidad, l.kind)}));
+  return {lines, matched, unmatched, bankIng, bankEgr, total:allV.length};
+}
+
+/* validación del auxiliar de Libro Mayor vs balanza */
+function validaLibroMayor(led, balanza){
+  const balMap={}; balanza.forEach(b=>balMap[b.code]=b);
+  const agg={};
+  led.movs.forEach(m=>{ const a=agg[m.code]||(agg[m.code]={code:m.code,name:m.acc,car:0,abo:0,k:0}); a.car+=m.car; a.abo+=m.abo; a.k++; });
+  const cuentas=Object.values(agg).map(a=>{
+    const b=balMap[a.code];
+    const difCar=b?Math.round(a.car-b.car):null, difAbo=b?Math.round(a.abo-b.abo):null;
+    let st;
+    if(!b) st={t:'Sin cuenta en balanza',cls:'b-med'};
+    else if(Math.abs(difCar)<=1 && Math.abs(difAbo)<=1) st={t:'Cuadra',cls:'b-ok'};
+    else st={t:'Diferencia',cls:'b-alto'};
+    return {code:a.code,name:a.name,auxCar:Math.round(a.car),auxAbo:Math.round(a.abo),movs:a.k,
+            balCar:b?Math.round(b.car):null,balAbo:b?Math.round(b.abo):null,difCar,difAbo,st};
+  }).sort((x,y)=>x.code.localeCompare(y.code));
+  const sumCar=led.movs.reduce((s,m)=>s+m.car,0), sumAbo=led.movs.reduce((s,m)=>s+m.abo,0);
+  const tops=balanza.filter(a=>/^\d00-00-000$/.test(a.code));
+  const balTotCar=tops.reduce((s,a)=>s+a.car,0), balTotAbo=tops.reduce((s,a)=>s+a.abo,0);
+  return {
+    cuentas, movimientos:led.movs.length,
+    cuentasOK:cuentas.filter(c=>c.st.t==='Cuadra').length,
+    cuentasDif:cuentas.filter(c=>c.st.t==='Diferencia').length,
+    auxSinBal:cuentas.filter(c=>c.st.t==='Sin cuenta en balanza').length,
+    integridad:{sumCar:Math.round(sumCar),sumAbo:Math.round(sumAbo),dif:Math.round(sumCar-sumAbo),cuadra:Math.abs(sumCar-sumAbo)<1},
+    vsBalanza:{auxTotCar:Math.round(sumCar),auxTotAbo:Math.round(sumAbo),balTotCar:Math.round(balTotCar),balTotAbo:Math.round(balTotAbo),
+      difCar:Math.round(sumCar-balTotCar),difAbo:Math.round(sumAbo-balTotAbo)},
+    movs:led.movs
+  };
+}
+
+/* observaciones de balanza: negativos, nombres repetidos, cliente=proveedor, activo vs pasivo */
+function esContra(name){ return /deprecia|amortiza|estimaci|deterioro|reserva/.test(String(name||'').toLowerCase()); }
+function naturaleza(code,name){
+  const g=String(code)[0], n=String(name||'').toLowerCase();
+  if(g==='1') return esContra(name)?'A':'D';
+  if(g==='5'||g==='6') return 'D';
+  if(g==='7') return /utilidad|ingres|producto|ganancia/.test(n)?'A':'D';
+  return 'A';
+}
+function observaciones(balanza, recibidos, emitidos){
+  const leaves=balanza.filter(a=>a.leaf);
+  const nkey=s=>String(s||'').toLowerCase().replace(/[^a-z0-9ñ]/g,'');
+  // 1) saldos negativos / naturaleza invertida
+  const negativos=[];
+  leaves.forEach(a=>{ const net=a.actD-a.actA; const nat=naturaleza(a.code,a.nombre);
+    const saldoNat = nat==='D'? net : -net;
+    if(saldoNat < -0.5) negativos.push({code:a.code, nombre:a.nombre, nat, monto:Math.round(saldoNat)});
+  });
+  // 2) nombres repetidos en distintas cuentas
+  const byName={};
+  leaves.forEach(a=>{ const k=nkey(a.nombre); if(!k) return; (byName[k]=byName[k]||[]).push(a); });
+  const nombresRepetidos=Object.values(byName).filter(l=>l.length>1).map(l=>({
+    nombre:l[0].nombre,
+    cuentas:l.map(a=>({code:a.code,type:accType(a.code,a.nombre),
+      mag:Math.round(Math.abs(a.actD-a.actA)), lado:(a.actD>=a.actA?'D':'A')})),
+    crossGroup: new Set(l.map(a=>String(a.code)[0])).size>1
+  }));
+  // 3) mismo RFC/nombre como cliente y proveedor (CFDI)
+  const cli={}, prov={};
+  emitidos.forEach(r=>{ const k=(r.rfc||'').toUpperCase()||nkey(r.parte); if(k) cli[k]={rfc:r.rfc,nombre:r.parte}; });
+  recibidos.forEach(r=>{ const k=(r.rfc||'').toUpperCase()||nkey(r.parte); if(k) prov[k]={rfc:r.rfc,nombre:r.parte}; });
+  const clienteProveedor=Object.keys(cli).filter(k=>prov[k]).map(k=>({rfc:cli[k].rfc||'—', cliente:cli[k].nombre, proveedor:prov[k].nombre}));
+  // 4) importes que coinciden activo vs pasivo
+  const act=leaves.filter(a=>String(a.code)[0]==='1');
+  const pas=leaves.filter(a=>String(a.code)[0]==='2');
+  const pasByAmt={};
+  pas.forEach(p=>{ const s=Math.round(Math.abs(p.actD-p.actA)); if(s>0.5) (pasByAmt[s]=pasByAmt[s]||[]).push(p); });
+  const activoVsPasivo=[];
+  act.forEach(a=>{ const s=Math.round(Math.abs(a.actD-a.actA)); if(s>0.5 && pasByAmt[s])
+    pasByAmt[s].forEach(p=>activoVsPasivo.push({monto:s, activo:{code:a.code,nombre:a.nombre}, pasivo:{code:p.code,nombre:p.nombre}})); });
+  const total = negativos.length + nombresRepetidos.length + clienteProveedor.length + activoVsPasivo.length;
+  return {negativos, nombresRepetidos, clienteProveedor, activoVsPasivo, total};
+}
+
+function computeClient(wb, cfg, cat){
+  const auxWs=findSheet(wb,['raw_auxiliar','auxiliar','libromayor','auxiliardellibromayor'],[]);
+  const led=auxWs?parseLedger(auxWs):{movs:[],byRef:{},byAmt:{},amounts:{},count:0};
+
+  const recRaw=parseCFDI(findSheet(wb,['raw_recibidos','recibidos','recibidas','recibid'],['cp','complement','pago']),'rec');
+  const emiRaw=parseCFDI(findSheet(wb,['raw_emitidos','emitidos','emitidas','emitid'],['cp','complement','pago']),'emi');
+  const cpEmi=parseCP(findSheet(wb,['raw_cp_emitidos','cpemitidos','cpemitidas','cpemit'],[]),'emi');
+  const cpRec=parseCP(findSheet(wb,['raw_cp_recibidos','cprecibidos','cprecibidas','cprecib'],[]),'rec');
+  const banRaw=parseBancos(findSheet(wb,['raw_bancos','bancos','banco'],[]));
+  const balRaw=parseBalanza(findSheet(wb,['raw_balanza','balanza','balanz','balanzadecomprobacion'],[]));
+  const nomRaw=parseNomina(findSheet(wb,['raw_nomina','nomina','nomin'],['cp','complement']));
+
+  const M=cfg.materialidad||1000;
+  const recibidos=crossRecibidos(recRaw,led,cat);
+  const emitidos =crossEmitidos(emiRaw,led);
+  const bancos   =crossBancos(banRaw,led);
+  const compEmi  =crossComplementos(cpEmi,led);
+  const compRec  =crossComplementos(cpRec,led);
+  const balanza  =crossBalanza(balRaw,M);
+  const nomina0  =crossNomina(nomRaw,led);
+  const valNomina=validaNomina(nomina0, led, cfg, balanza);
+  // el estatus del módulo de nómina se rige por el amarre COLECTIVO contra la 210
+  // (la provisión se registra en conjunto, no por recibo individual)
+  const mnN=monthNum(cfg.mes), yrN=numOf(cfg.ejercicio)||0;
+  const ymN=(mnN&&yrN)?(yrN+'-'+String(mnN).padStart(2,'0')):'';
+  const inMesN=r=> ymN ? String(r.fecha||'').slice(0,7)===ymN : true;
+  const anyMesN=nomina0.some(inMesN);
+  const nomina = nomina0.map(r=>{
+    if(ymN && anyMesN && !inMesN(r))
+      return {...r, estatus:'Otro periodo', riesgo:'Bajo', obs:'Recibo fuera del mes de análisis'+(cfg.mes?' ('+cfg.mes+')':'')+'.'};
+    if(valNomina.cuadra)
+      return {...r, estatus:'Provisionado', riesgo:'Bajo', obs:'Incluido en la provisión de nómina del mes ('+valNomina.cta210+'), que cuadra con el neto y está pagada.'};
+    return {...r, estatus:'Revisar', riesgo:'Medio', obs:'La provisión del mes ('+money(valNomina.provision)+') no cuadra con el neto ('+money(valNomina.netoMes)+').'};
+  });
+
+  const K={
+    recibidos: kpi(recibidos,{crit:r=>r.riesgo==='Alto', obsAmt:r=>r.total}),
+    emitidos:  kpi(emitidos ,{crit:r=>r.riesgo==='Alto', obsAmt:r=>r.total}),
+    bancos:    kpi(bancos   ,{crit:r=>r.riesgo==='Alto', obsAmt:r=>r.importe}),
+    compEmi:   kpi(compEmi  ,{crit:r=>r.estatus==='Revisar aplicación', obsAmt:r=>r.monto}),
+    compRec:   kpi(compRec  ,{crit:r=>r.estatus==='Revisar aplicación', obsAmt:r=>r.monto}),
+    balanza:   kpi(balanza.filter(c=>c.leaf),{crit:c=>c.alerta!=='OK', obsAmt:c=>Math.abs(c.saldo)}),
+    nomina:    kpi(nomina   ,{crit:r=>r.riesgo!=='Bajo', obsAmt:r=>r.total}),
+  };
+  const criticos = K.recibidos.pend + K.emitidos.pend + K.bancos.pend;
+  const aprobado = criticos===0;
+
+  const valid = {
+    integridad: balanzaIntegridad(balanza),
+    cfdiBal:    amarreCFDIBalanza(recibidos, emitidos, balanza, M),
+    cfdiBanco:  amarreCFDIBancos(recibidos, emitidos, bancos, M),
+    nomina:     valNomina,
+  };
+
+  return {cfg,cat,aux:led,recibidos,emitidos,bancos,compEmi,compRec,balanza,nomina,K,criticos,aprobado,valid,
+          libro:validaLibroMayor(led, balanza), obs:observaciones(balanza, recibidos, emitidos)};
+}
+
+/* ---------------- ingest ---------------- */
+function handleFiles(list){
+  document.getElementById('loadErr').textContent='';
+  Array.from(list).forEach(file=>{
+    const reader=new FileReader();
+    reader.onload=e=>{
+      try{
+        const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+        const cfg=parseConfig(findSheet(wb,['CONFIG','config','configuracion'],[]));
+        if(!cfg.cliente || !cfg.mes || !cfg.ejercicio){
+          const meta=inferMeta(wb);
+          cfg.cliente=cfg.cliente||meta.cliente; cfg.mes=cfg.mes||meta.mes; cfg.ejercicio=cfg.ejercicio||meta.ejercicio;
+        }
+        const cat=parseCatalog(findSheet(wb,['CAT_USO_CFDI','catusocfdi','catalogo','catalogousocfdi'],[]));
+        const data=computeClient(wb,cfg,cat);
+        const name=(cfg.cliente||file.name.replace(/\.[^.]+$/,''))+'';
+        const id='c'+(Object.keys(clients).length+1)+'_'+Date.now().toString(36);
+        clients[id]={id,name,file:file.name,...data};
+        currentId=id; activeTab='resumen';
+        renderAll();
+      }catch(err){
+        console.error(err);
+        document.getElementById('loadErr').textContent='No se pudo leer "'+file.name+'": '+err.message;
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+fileInput.addEventListener('change',e=>{ handleFiles(e.target.files); fileInput.value=''; });
+['dragenter','dragover'].forEach(ev=>dropzone.addEventListener(ev,e=>{e.preventDefault();dropzone.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>dropzone.addEventListener(ev,e=>{e.preventDefault();dropzone.classList.remove('drag');}));
+dropzone.addEventListener('drop',e=>handleFiles(e.dataTransfer.files));
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>e.preventDefault());
+
+/* ---------------- render ---------------- */
+function switchClient(id){ currentId=id; activeTab='resumen'; renderAll(); }
+function riesgoBadge(r){ const map={'Alto':'b-alto','Medio':'b-med','Bajo':'b-ok'}; return `<span class="badge ${map[r]||'b-grey'}">${esc(r)}</span>`; }
+function estatusBadge(s){
+  let cls='b-grey';
+  if(/provision|registrad|correcto|\$0/i.test(s)) cls='b-ok';
+  else if(/no localiz|no registr|con efecto/i.test(s)) cls='b-alto';
+  else if(/revisar|cancelad/i.test(s)) cls=/cancelad/i.test(s)?'b-info':'b-med';
+  return `<span class="badge ${cls}">${esc(s)}</span>`;
+}
+const MODS=[
+  {key:'recibidos',name:'CFDI recibidos'},
+  {key:'emitidos', name:'CFDI emitidos'},
+  {key:'bancos',   name:'Bancos'},
+  {key:'compEmi',  name:'Complementos emitidos'},
+  {key:'compRec',  name:'Complementos recibidos'},
+  {key:'balanza',  name:'Balanza'},
+  {key:'nomina',   name:'Nómina'},
+];
+
+function renderAll(){
+  document.getElementById('welcome').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  ['clientSelWrap','addBtn','exportBtn','printBtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='';});
+  const picker=document.getElementById('clientPicker');
+  picker.innerHTML=Object.values(clients).map(c=>`<option value="${c.id}" ${c.id===currentId?'selected':''}>${esc(c.name)}</option>`).join('');
+  renderApp();
+}
+
+function renderApp(){
+  const c=clients[currentId]; const app=document.getElementById('app');
+  const tabs=[
+    ['resumen','Resumen'],['recibidos','CFDI Recibidos',c.recibidos.length],['emitidos','CFDI Emitidos',c.emitidos.length],
+    ['bancos','Bancos',c.bancos.length],['complementos','Complementos',c.compEmi.length+c.compRec.length],
+    ['balanza','Balanza',c.balanza.length],['libro','Libro Mayor',c.libro.movimientos],['nomina','Nómina',c.nomina.length],
+    ['validador','Validador'],
+    ['checklist','Checklist'],['bitacora','Bitácora'],['comparativo','Comparativo',Object.keys(clients).length],['reglas','Reglas del motor'],
+  ];
+  app.innerHTML = clienteHead(c) + `
+    <div class="tabs">${tabs.map(t=>`<button class="tab ${activeTab===t[0]?'active':''}" onclick="setTab('${t[0]}')">${t[1]}${t[2]!=null?`<span class="cnt">${intfmt(t[2])}</span>`:''}</button>`).join('')}</div>
+    <div id="tabbody"></div>`;
+  renderTab();
+}
+function setTab(t){ activeTab=t; renderTab(); document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active')); const map={resumen:0,recibidos:1,emitidos:2,bancos:3,complementos:4,balanza:5,libro:6,nomina:7,validador:8,checklist:9,bitacora:10,comparativo:11,reglas:12}; const els=document.querySelectorAll('.tab'); if(els[map[t]])els[map[t]].classList.add('active'); }
+
+function clienteHead(c){
+  const f=c.cfg;
+  return `<div class="cliente-head">
+    <div class="row1">
+      <div>
+        <h2>${esc(c.name)}</h2>
+        <div class="rfc">${esc(f.rfc||'RFC no especificado')} · archivo: ${esc(c.file)}</div>
+      </div>
+      <div class="meta">
+        <div class="m"><div class="k">Periodo</div><div class="v">${esc(f.mes||'—')} ${esc(f.ejercicio||'')}</div></div>
+        <div class="m"><div class="k">Materialidad</div><div class="v mono">${money0(f.materialidad)}</div></div>
+        <div class="m"><div class="k">Tasa IVA</div><div class="v mono">${(numOf(f.tasaIVA)*100).toFixed(0)}%</div></div>
+        <div class="m"><div class="k">Responsable</div><div class="v">${esc(f.responsable||'—')}</div></div>
+        <div class="m"><div class="k">Revisión</div><div class="v">${esc(f.fechaRevision||'—')}</div></div>
+      </div>
+    </div>
+    <div class="semaforo ${c.aprobado?'ok':'no'}">
+      <span class="dot"></span>
+      <div>${c.aprobado?'CIERRE APROBADO — sin pendientes críticos':'NO APROBADO — existen pendientes críticos'}
+        <div class="sub">${c.criticos} hallazgo(s) de riesgo alto en CFDI y bancos. No emitir estados financieros sin concluir los puntos críticos.</div></div>
+    </div>
+  </div>`;
+}
+
+/* ---- tab body ---- */
+function renderTab(){
+  const c=clients[currentId]; const body=document.getElementById('tabbody');
+  switch(activeTab){
+    case 'resumen': body.innerHTML=viewResumen(c); break;
+    case 'recibidos': body.innerHTML=tableRecibidos(c); wireFilter('recibidos'); break;
+    case 'emitidos': body.innerHTML=tableEmitidos(c); wireFilter('emitidos'); break;
+    case 'bancos': body.innerHTML=tableBancos(c); wireFilter('bancos'); break;
+    case 'complementos': body.innerHTML=tableComplementos(c); break;
+    case 'balanza': body.innerHTML=obsPanel(c)+tableBalanza(c); wireFilter('balanza'); break;
+    case 'libro': body.innerHTML=viewLibroMayor(c); wireFilter('lmrec'); wireFilter('lmmov'); break;
+    case 'nomina': body.innerHTML=tableNomina(c); break;
+    case 'validador': body.innerHTML=viewValidador(c); wireFilter('unmatch'); break;
+    case 'checklist': body.innerHTML=viewChecklist(c); break;
+    case 'bitacora': body.innerHTML=viewBitacora(c); break;
+    case 'comparativo': body.innerHTML=viewComparativo(); break;
+    case 'reglas': body.innerHTML=viewReglas(); break;
+  }
+}
+
+function kpiCard(name,K,tabTarget){
+  const rc={'Alto':'var(--alto)','Medio':'var(--med)','Bajo':'var(--ok)'}[K.riesgo];
+  return `<div class="kpi" onclick="setTab('${tabTarget}')">
+    <div class="accentbar" style="background:${rc}"></div>
+    <div class="top"><div class="name">${name}</div>${riesgoBadge(K.riesgo)}</div>
+    <div class="big" style="color:${K.pend>0?'var(--alto)':'var(--ok)'}">${intfmt(K.pend)}</div>
+    <div class="lbl">Pendientes / hallazgos</div>
+    <div class="foot"><span>${intfmt(K.total)} revisados · ${(K.cumpl*100).toFixed(0)}%</span><span class="imp">${money0(K.importe)}</span></div>
+  </div>`;
+}
+function viewResumen(c){
+  const cards = [
+    kpiCard('CFDI recibidos',c.K.recibidos,'recibidos'),
+    kpiCard('CFDI emitidos',c.K.emitidos,'emitidos'),
+    kpiCard('Bancos',c.K.bancos,'bancos'),
+    kpiCard('Complementos emitidos',c.K.compEmi,'complementos'),
+    kpiCard('Complementos recibidos',c.K.compRec,'complementos'),
+    kpiCard('Balanza',c.K.balanza,'balanza'),
+    kpiCard('Nómina',c.K.nomina,'nomina'),
+  ].join('');
+  const totalObs = Object.values(c.K).reduce((s,k)=>s+k.importe,0);
+  const totalPend = Object.values(c.K).reduce((s,k)=>s+k.pend,0);
+  return `
+    <div class="kpigrid">${cards}</div>
+    <div class="panel">
+      <div class="panel-head"><h3>Consolidado de la revisión</h3><div class="desc">Suma de todos los módulos del cierre</div></div>
+      <div class="modstat">
+        <div class="s"><div class="k">Registros revisados</div><div class="v">${intfmt(Object.values(c.K).reduce((s,k)=>s+k.total,0))}</div></div>
+        <div class="s"><div class="k">Pendientes totales</div><div class="v" style="color:${totalPend?'var(--alto)':'var(--ok)'}">${intfmt(totalPend)}</div></div>
+        <div class="s"><div class="k">Críticos (cierre)</div><div class="v" style="color:${c.criticos?'var(--alto)':'var(--ok)'}">${intfmt(c.criticos)}</div></div>
+        <div class="s"><div class="k">Importe observado</div><div class="v">${money0(totalObs)}</div></div>
+        <div class="s"><div class="k">Estatus</div><div class="v">${c.aprobado?'<span class="badge b-ok">Aprobado</span>':'<span class="badge b-alto">No aprobado</span>'}</div></div>
+      </div>
+    </div>`;
+}
+
+/* generic filter wiring */
+const filterState={};
+function wireFilter(mod){
+  const s=document.getElementById('f_'+mod); const r=document.getElementById('fr_'+mod);
+  const apply=()=>{ filterState[mod]={q:(s?s.value:'').toLowerCase(),r:r?r.value:''}; applyRows(mod); };
+  if(s)s.oninput=apply; if(r)r.onchange=apply;
+}
+function applyRows(mod){
+  const st=filterState[mod]||{q:'',r:''};
+  document.querySelectorAll(`#tbody_${mod} tr`).forEach(tr=>{
+    const txt=tr.dataset.txt||''; const rk=tr.dataset.riesgo||'';
+    const ok=(!st.q||txt.includes(st.q))&&(!st.r||rk===st.r);
+    tr.style.display=ok?'':'none';
+  });
+}
+function filterBar(mod, riesgos){
+  return `<div class="tools">
+    <input class="search" id="f_${mod}" placeholder="Buscar…">
+    <select class="filt" id="fr_${mod}"><option value="">Todo riesgo</option>${riesgos.map(r=>`<option>${r}</option>`).join('')}</select>
+  </div>`;
+}
+function modstat(K){
+  return `<div class="modstat">
+    <div class="s"><div class="k">Revisados</div><div class="v">${intfmt(K.total)}</div></div>
+    <div class="s"><div class="k">Pendientes</div><div class="v" style="color:${K.pend?'var(--alto)':'var(--ok)'}">${intfmt(K.pend)}</div></div>
+    <div class="s"><div class="k">Importe observado</div><div class="v">${money(K.importe)}</div></div>
+    <div class="s"><div class="k">Cumplimiento</div><div class="v">${(K.cumpl*100).toFixed(0)}%</div></div>
+    <div class="s"><div class="k">Riesgo</div><div class="v" style="font-size:13px">${riesgoBadge(K.riesgo)}</div></div>
+  </div>`;
+}
+
+function tableRecibidos(c){
+  const rows=c.recibidos.map(r=>`<tr class="${r.riesgo==='Alto'?'crit':''}" data-riesgo="${r.riesgo}" data-txt="${esc((r.parte+' '+r.uuid+' '+r.uso+' '+r.estatus+' '+r.cuentaTxt+' '+r.conceptos).toLowerCase())}">
+    <td class="uuid">${esc(r.uuid.slice(0,8))}…</td><td>${esc(r.fecha)}</td><td class="strong">${esc(r.parte)}</td>
+    <td>${esc(r.uso)}</td><td class="num">${money(r.total)}</td>
+    <td class="obs" style="font-family:var(--mono);font-size:11px;color:var(--ink)">${esc(r.cuentaTxt)}</td>
+    <td>${estatusBadge(r.estatus)}</td><td>${riesgoBadge(r.riesgo)}</td><td class="obs">${esc(r.obs)}</td></tr>`).join('');
+  return `<div class="panel">
+    <div class="panel-head"><h3>CFDI Recibidos vs Contabilidad</h3><div class="desc">Cuenta de registro localizada en el auxiliar por referencia</div>${filterBar('recibidos',['Alto','Medio','Bajo'])}</div>
+    ${modstat(c.K.recibidos)}
+    <div class="tbl-wrap"><table><thead><tr><th>UUID</th><th>Fecha</th><th>Proveedor</th><th>Uso CFDI</th><th>Total</th><th>Cuenta registrada</th><th>Estatus</th><th>Riesgo</th><th>Observación</th></tr></thead>
+    <tbody id="tbody_recibidos">${rows||'<tr><td colspan="9" class="empty">Sin CFDI recibidos.</td></tr>'}</tbody></table></div></div>`;
+}
+function tableEmitidos(c){
+  const rows=c.emitidos.map(r=>`<tr class="${r.riesgo==='Alto'?'crit':''}" data-riesgo="${r.riesgo}" data-txt="${esc((r.parte+' '+r.uuid+' '+r.uso+' '+r.estatus+' '+r.cuentaTxt).toLowerCase())}">
+    <td class="uuid">${esc(r.uuid.slice(0,8))}…</td><td>${esc(r.fecha)}</td><td class="strong">${esc(r.parte)}</td>
+    <td>${esc(r.estado)}</td><td class="num">${money(r.subtotal)}</td><td class="num">${money(r.iva)}</td><td class="num">${money(r.total)}</td>
+    <td class="obs" style="font-family:var(--mono);font-size:11px;color:var(--ink)">${esc(r.cuentaTxt)}</td>
+    <td>${estatusBadge(r.estatus)}</td><td>${riesgoBadge(r.riesgo)}</td><td class="obs">${esc(r.obs)}</td></tr>`).join('');
+  return `<div class="panel">
+    <div class="panel-head"><h3>CFDI Emitidos vs Contabilidad</h3><div class="desc">Cuenta de registro del ingreso · regla de cancelados ($0)</div>${filterBar('emitidos',['Alto','Medio','Bajo'])}</div>
+    ${modstat(c.K.emitidos)}
+    <div class="tbl-wrap"><table><thead><tr><th>UUID</th><th>Fecha</th><th>Cliente</th><th>Estado SAT</th><th>Subtotal</th><th>IVA 16%</th><th>Total</th><th>Cuenta registrada</th><th>Estatus</th><th>Riesgo</th><th>Observación</th></tr></thead>
+    <tbody id="tbody_emitidos">${rows||'<tr><td colspan="11" class="empty">Sin CFDI emitidos.</td></tr>'}</tbody></table></div></div>`;
+}
+function tableBancos(c){
+  const rows=c.bancos.map(r=>`<tr class="${r.riesgo==='Alto'?'crit':''}" data-riesgo="${r.riesgo}" data-txt="${esc((r.beneficiario+' '+r.operacion+' '+r.concepto+' '+r.estatus+' '+r.cuentaTxt).toLowerCase())}">
+    <td>${esc(r.fecha)}</td><td>${esc(r.operacion)}</td><td class="strong">${esc(r.beneficiario)}</td>
+    <td class="num">${r.egresos?money(r.egresos):'—'}</td><td class="num">${r.ingresos?money(r.ingresos):'—'}</td>
+    <td class="obs" style="font-family:var(--mono);font-size:11px;color:var(--ink)">${esc(r.cuentaTxt)}</td>
+    <td>${estatusBadge(r.estatus)}</td><td>${riesgoBadge(r.riesgo)}</td></tr>`).join('');
+  return `<div class="panel">
+    <div class="panel-head"><h3>Bancos vs Contabilidad</h3><div class="desc">Contrapartida contable de cada cargo y abono</div>${filterBar('bancos',['Alto','Medio','Bajo'])}</div>
+    ${modstat(c.K.bancos)}
+    <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Operación</th><th>Beneficiario</th><th>Egresos</th><th>Ingresos</th><th>Contrapartida contable</th><th>Estatus</th><th>Riesgo</th></tr></thead>
+    <tbody id="tbody_bancos">${rows||'<tr><td colspan="8" class="empty">Sin movimientos bancarios.</td></tr>'}</tbody></table></div></div>`;
+}
+function cpTable(title,list,K){
+  const rows=list.map(r=>`<tr><td class="uuid">${esc(r.uuid.slice(0,8))}…</td><td>${esc(r.estado)}</td><td>${esc(r.fecha)}</td>
+    <td class="strong">${esc(r.parte)}</td><td class="num">${money(r.monto)}</td>
+    <td class="obs" style="font-family:var(--mono);font-size:11px;color:var(--ink)">${esc(r.cuentaTxt)}</td>
+    <td>${estatusBadge(r.estatus)}</td></tr>`).join('');
+  return `<div class="panel">
+    <div class="panel-head"><h3>${title}</h3><div class="desc">Aplicación localizada en bancos / clientes / proveedores</div></div>
+    ${modstat(K)}
+    <div class="tbl-wrap"><table><thead><tr><th>UUID CP</th><th>Estado</th><th>Fecha pago</th><th>Contraparte</th><th>Monto</th><th>Cuenta de aplicación</th><th>Estatus</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="7" class="empty">Sin complementos.</td></tr>'}</tbody></table></div></div>`;
+}
+function tableComplementos(c){
+  return cpTable('Complementos de Pago — Emitidos',c.compEmi,c.K.compEmi)+cpTable('Complementos de Pago — Recibidos',c.compRec,c.K.compRec);
+}
+function obsPanel(c){
+  const O=c.obs;
+  const box=(titulo,desc,vacio,contenido,n)=>`<div class="panel">
+    <div class="panel-head"><h3>${titulo}</h3><div class="desc">${desc}</div>
+      <div class="tools">${n>0?`<span class="badge b-alto">${n}</span>`:'<span class="badge b-ok">Sin coincidencias</span>'}</div></div>
+    ${n>0?contenido:`<div class="empty" style="padding:22px">${vacio}</div>`}</div>`;
+
+  const negRows=O.negativos.map(a=>`<tr class="crit"><td class="uuid">${esc(a.code)}</td><td class="strong">${esc(a.nombre)}</td>
+    <td>${a.nat==='D'?'Deudora (activo/gasto)':'Acreedora (pasivo/ingreso)'}</td><td class="num strong" style="color:var(--alto)">${money(a.monto)}</td></tr>`).join('');
+  const neg=box('Saldos en negativo / naturaleza invertida','Cuentas con saldo contrario a su naturaleza (excluye contra-cuentas como depreciación)','No hay saldos con naturaleza invertida.',
+    `<div class="tbl-wrap"><table><thead><tr><th>Cuenta</th><th>Nombre</th><th>Naturaleza</th><th>Saldo negativo</th></tr></thead><tbody>${negRows}</tbody></table></div>`,O.negativos.length);
+
+  const nomRows=O.nombresRepetidos.map(g=>`<tr class="${g.crossGroup?'crit':''}"><td class="strong">${esc(g.nombre)}</td>
+    <td>${g.cuentas.map(x=>esc(x.code)+' <span style="color:var(--muted)">'+esc(x.type)+'</span>').join('<br>')}</td>
+    <td class="num">${g.cuentas.map(x=>money(x.mag)+' <span style="color:var(--muted)">'+x.lado+'</span>').join('<br>')}</td>
+    <td>${g.crossGroup?'<span class="badge b-med">Grupos distintos</span>':'<span class="badge b-grey">Mismo grupo</span>'}</td></tr>`).join('');
+  const nom=box('Cuentas con el mismo nombre','El mismo nombre en varias cuentas (ej. cliente y proveedor, o socio en pasivo y capital) — posible partida a compensar','No hay nombres repetidos entre cuentas.',
+    `<div class="tbl-wrap"><table><thead><tr><th>Nombre</th><th>Cuentas</th><th>Saldo (D/A)</th><th>Alcance</th></tr></thead><tbody>${nomRows}</tbody></table></div>`,O.nombresRepetidos.length);
+
+  const cpRows=O.clienteProveedor.map(x=>`<tr class="crit"><td class="uuid">${esc(x.rfc)}</td><td class="strong">${esc(x.cliente)}</td><td class="strong">${esc(x.proveedor)}</td></tr>`).join('');
+  const cp=box('Mismo tercero como Cliente y Proveedor','RFC/nombre que aparece emitiendo (proveedor) y recibiendo (cliente) — conviene compensar','No hay terceros que sean cliente y proveedor a la vez.',
+    `<div class="tbl-wrap"><table><thead><tr><th>RFC</th><th>Como cliente</th><th>Como proveedor</th></tr></thead><tbody>${cpRows}</tbody></table></div>`,O.clienteProveedor.length);
+
+  const apRows=O.activoVsPasivo.map(x=>`<tr class="crit"><td class="num strong">${money(x.monto)}</td>
+    <td class="uuid">${esc(x.activo.code)}</td><td>${esc(x.activo.nombre)}</td>
+    <td class="uuid">${esc(x.pasivo.code)}</td><td>${esc(x.pasivo.nombre)}</td></tr>`).join('');
+  const ap=box('Saldos que coinciden Activo vs Pasivo','Mismo importe en una cuenta de activo y una de pasivo — posible duplicidad o registro cruzado','No hay importes que coincidan entre activo y pasivo.',
+    `<div class="tbl-wrap"><table><thead><tr><th>Importe</th><th>Cuenta activo</th><th>Nombre</th><th>Cuenta pasivo</th><th>Nombre</th></tr></thead><tbody>${apRows}</tbody></table></div>`,O.activoVsPasivo.length);
+
+  const head=`<div class="panel" style="background:${O.total?'var(--alto-bg)':'var(--ok-bg)'};border-color:${O.total?'#f2c4c9':'#bfe8d6'}">
+    <div class="panel-head" style="border:none"><h3>Observaciones de balanza</h3><div class="desc">${O.total?O.total+' observación(es) que revisar':'Sin observaciones: balanza sin negativos, duplicados ni cruces activo/pasivo'}</div></div></div>`;
+  return head+neg+nom+cp+ap;
+}
+function tableBalanza(c){
+  const rows=c.balanza.map(r=>`<tr class="${r.alerta!=='OK'&&r.leaf?'':''}" data-riesgo="${r.riesgo}" data-txt="${esc((r.code+' '+r.nombre).toLowerCase())}">
+    <td class="uuid">${esc(r.code)}</td><td class="${r.leaf?'':'strong'}">${esc(r.nombre)}</td>
+    <td class="num">${money(r.car)}</td><td class="num">${money(r.abo)}</td><td class="num strong">${money(r.saldo)}</td>
+    <td>${r.alerta==='OK'?'<span class="badge b-ok">OK</span>':'<span class="badge b-med">Revisar</span>'}</td></tr>`).join('');
+  return `<div class="panel">
+    <div class="panel-head"><h3>Revisión de Balanza</h3><div class="desc">Saldos con |neto| &gt; materialidad (${money0(c.cfg.materialidad)}) se marcan para revisión</div>${filterBar('balanza',['Medio','Bajo'])}</div>
+    ${modstat(c.K.balanza)}
+    <div class="tbl-wrap"><table><thead><tr><th>Cuenta</th><th>Nombre</th><th>Cargos</th><th>Abonos</th><th>Saldo neto</th><th>Alerta</th></tr></thead>
+    <tbody id="tbody_balanza">${rows||'<tr><td colspan="6" class="empty">Sin balanza.</td></tr>'}</tbody></table></div></div>`;
+}
+function tableNomina(c){
+  const N=c.valid.nomina;
+  const tot=c.nomina.reduce((s,r)=>({p:s.p+r.perc,d:s.d+r.ded,t:s.t+r.total}),{p:0,d:0,t:0});
+  const rows=c.nomina.map(r=>`<tr data-riesgo="${r.riesgo}"><td class="strong">${esc(r.receptor)}</td><td class="uuid">${esc(r.rfc)}</td><td>${esc(r.fecha)}</td>
+    <td class="num">${money(r.perc)}</td><td class="num">${money(r.ded)}</td><td class="num strong">${money(r.total)}</td><td>${estatusBadge(r.estatus)}</td></tr>`).join('');
+  const verdict = N.cuadra
+    ? `<div class="semaforo ok" style="margin:0 0 4px"><span class="dot"></span><div>NÓMINA CUADRADA — el neto del mes coincide con la provisión (210)<div class="sub">Suma de netos de ${N.recibosMes} recibo(s) de ${esc(N.mesEtiqueta)} = ${money(N.netoMes)} = Provisión ${esc(N.cta210)} = ${money(N.provision)} · saldo $0, pagada.</div></div></div>`
+    : `<div class="semaforo no" style="margin:0 0 4px"><span class="dot"></span><div>NÓMINA POR REVISAR<div class="sub">Neto del mes ${money(N.netoMes)} vs provisión 210 ${money(N.provision)} · diferencia ${money(N.dif)}.</div></div></div>`;
+  return `<div class="panel">
+    <div class="panel-head"><h3>Nómina</h3><div class="desc">Recibos timbrados · amarre colectivo contra la provisión de sueldos (210)</div></div>
+    <div style="padding:14px 18px 6px">${verdict}</div>
+    <div class="modstat">
+      <div class="s"><div class="k">Recibos (total)</div><div class="v">${intfmt(c.nomina.length)}</div></div>
+      <div class="s"><div class="k">Del mes (${esc(N.mesEtiqueta)})</div><div class="v">${intfmt(N.recibosMes)}</div></div>
+      <div class="s"><div class="k">Neto del mes</div><div class="v">${money(N.netoMes)}</div></div>
+      <div class="s"><div class="k">Provisión 210</div><div class="v">${money(N.provision)}</div></div>
+      <div class="s"><div class="k">Estatus</div><div class="v" style="font-size:13px">${N.cuadra?'<span class="badge b-ok">Cuadrada</span>':'<span class="badge b-alto">Revisar</span>'}</div></div>
+    </div>
+    <div class="tbl-wrap"><table><thead><tr><th>Receptor</th><th>RFC</th><th>Fecha pago</th><th>Percepciones</th><th>Deducciones</th><th>Total (neto)</th><th>Estatus</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="7" class="empty">Sin recibos de nómina.</td></tr>'}</tbody></table></div></div>`;
+}
+
+function amBadge(st){ return `<span class="badge ${st.cls}">${esc(st.t)}</span>`; }
+function viewValidador(c){
+  const V=c.valid, M=c.cfg.materialidad, I=V.integridad;
+  const balDif = V.cfdiBal.filter(l=>l.st.cls==='b-alto').length;
+  const balRev = V.cfdiBal.filter(l=>l.st.cls==='b-med').length;
+  const bancoDif = V.cfdiBanco.lines.filter(l=>l.st.cls==='b-alto').length;
+  const bancoRev = V.cfdiBanco.lines.filter(l=>l.st.cls==='b-med').length;
+  const matchRate = V.cfdiBanco.total? (V.cfdiBanco.matched.length/V.cfdiBanco.total*100):0;
+
+  // verdict banner
+  const verdict = I.integra
+    ? `<div class="semaforo ok" style="margin:0 0 18px"><span class="dot"></span><div>BALANZA ÍNTEGRA — cargos = abonos, deudor = acreedor y saldos continuos<div class="sub">Partida doble y saldos cuadran; ${c.balanza.length} cuentas verificadas sin rupturas.</div></div></div>`
+    : `<div class="semaforo no" style="margin:0 0 18px"><span class="dot"></span><div>BALANZA CON DIFERENCIAS — revisar cuadre<div class="sub">${I.breaks.length} cuenta(s) sin continuidad · dif. movimientos ${money(I.difMov)} · dif. saldos ${money(I.difSaldo)}.</div></div></div>`;
+
+  // integridad table
+  const intRows=[
+    ['Partida doble (Σ cargos = Σ abonos)', money(I.sumCar), money(I.sumAbo), I.difMov],
+    ['Balanza cuadrada (Σ deudor = Σ acreedor)', money(I.sumD), money(I.sumA), I.difSaldo],
+    ['Continuidad de saldos (inicial + movimientos = final)', c.balanza.length+' cuentas', I.breaks.length+' con ruptura', I.breaks.length],
+  ].map(r=>{ const ok=Math.abs(numOf(r[3]))<0.5; return `<tr><td class="strong">${r[0]}</td><td class="num">${r[1]}</td><td class="num">${r[2]}</td>
+    <td class="num">${typeof r[3]==='number'&&r[0].startsWith('Continu')? '' : money(r[3])}</td>
+    <td>${ok?'<span class="badge b-ok">Cuadra</span>':'<span class="badge b-alto">Diferencia</span>'}</td></tr>`; }).join('');
+
+  const breakRows = I.breaks.slice(0,50).map(b=>`<tr class="crit"><td class="uuid">${esc(b.code)}</td><td>${esc(b.nombre)}</td><td class="num">${money(b.dif)}</td></tr>`).join('');
+  const breaksPanel = I.breaks.length? `<div class="panel"><div class="panel-head"><h3>Cuentas sin continuidad</h3><div class="desc">Saldo inicial + movimientos ≠ saldo final</div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Cuenta</th><th>Nombre</th><th>Diferencia</th></tr></thead><tbody>${breakRows}</tbody></table></div></div>`:'';
+
+  // amarre CFDI vs balanza
+  const balRows=V.cfdiBal.map(l=>`<tr class="${l.st.t==='Diferencia'?'crit':''}"><td class="strong">${esc(l.concepto)}</td>
+    <td class="num">${money(l.cfdi)}</td><td class="num">${money(l.bal)}</td><td class="num strong">${money(l.dif)}</td>
+    <td>${amBadge(l.st)}</td><td class="obs">${esc(l.cuentas)} · ${esc(l.nota)}</td></tr>`).join('');
+
+  // amarre CFDI vs bancos
+  const bancoRows=V.cfdiBanco.lines.map(l=>`<tr class="${l.st.t==='Diferencia'?'crit':''}"><td class="strong">${esc(l.concepto)}</td>
+    <td class="num">${money(l.cfdi)}</td><td class="num">${money(l.banco)}</td><td class="num strong">${money(l.dif)}</td>
+    <td>${amBadge(l.st)}</td><td class="obs">${esc(l.nota)}</td></tr>`).join('');
+  const unRows=V.cfdiBanco.unmatched.map(r=>`<tr data-riesgo="" data-txt="${esc((r.parte+' '+r.tipo+' '+r.metodo).toLowerCase())}">
+    <td>${esc(r.tipo)}</td><td class="strong">${esc(r.parte)}</td><td>${esc(r.metodo)}</td><td class="num">${money(r.total)}</td>
+    <td>${/ppd/i.test(r.metodo)?'<span class="badge b-info">PPD (por cobrar/pagar)</span>':'<span class="badge b-med">Sin flujo localizado</span>'}</td></tr>`).join('');
+
+  const N=V.nomina;
+  const presRows=N.presencia.map(p=>`<tr class="${p.st.cls==='b-alto'?'crit':''}"><td class="strong">${esc(p.concepto)}</td>
+    <td class="num">${p.mov>0?money(p.mov):'—'}</td>
+    <td>${p.mov>0.5?'<span class="badge b-ok">Sí</span>':'<span class="badge b-alto">No</span>'}</td></tr>`).join('');
+  const nomVerdict = N.cuadra
+    ? `<div class="semaforo ok" style="margin:0"><span class="dot"></span><div>NÓMINA CUADRA CON PROVISIÓN EN BALANZA<div class="sub">Neto de ${N.recibosMes} recibo(s) de ${esc(N.mesEtiqueta)} = ${money(N.netoMes)} vs ${esc(N.cta210)} (abonos) = ${money(N.provision)}.</div></div></div>`
+    : (N.found210
+      ? `<div class="semaforo no" style="margin:0"><span class="dot"></span><div>DIFERENCIA NÓMINA vs PROVISIÓN (210)<div class="sub">Neto del mes ${money(N.netoMes)} vs provisión en balanza ${money(N.provision)} · diferencia ${money(N.dif)}.</div></div></div>`
+      : `<div class="semaforo no" style="margin:0"><span class="dot"></span><div>CUENTA 210 NO LOCALIZADA EN LA BALANZA<div class="sub">No se encontró Provisión de sueldos y salarios por pagar.</div></div></div>`);
+  const amRow=(concepto,base,cmp,label,st)=>`<tr class="${st&&st.cls==='b-alto'?'crit':''}"><td class="strong">${esc(concepto)}</td>
+    <td class="num">${money(base)}</td><td class="num">${money(cmp)}</td><td class="num strong">${money(base-cmp)}</td><td>${st?('<span class="badge '+st.cls+'">'+esc(st.t)+'</span>'):esc(label)}</td></tr>`;
+  const nomPanel = `<div class="panel">
+      <div class="panel-head"><h3>4 · Nómina del mes vs Balanza 210 y Banco</h3><div class="desc">Provisión de sueldos y salarios por pagar · ${esc(N.cta210)} ${esc(N.cta210nombre)}</div></div>
+      <div style="padding:14px 18px 4px">${nomVerdict}</div>
+      <div class="modstat">
+        <div class="s"><div class="k">Mes de análisis</div><div class="v" style="font-size:14px">${esc(N.mesEtiqueta||'—')}</div></div>
+        <div class="s"><div class="k">Recibos del mes</div><div class="v">${N.recibosMes}${N.mesFiltrado?' <span style="font-size:11px;color:var(--muted)">de '+N.recibosTotal+'</span>':''}</div></div>
+        <div class="s"><div class="k">Neto nómina</div><div class="v">${money(N.netoMes)}</div></div>
+        <div class="s"><div class="k">Provisión 210 (balanza)</div><div class="v">${money(N.provision)}</div></div>
+        <div class="s"><div class="k">Pago en banco</div><div class="v">${money(N.pagoBanco)}</div></div>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>Amarre</th><th>Nómina / registro</th><th>Balanza / banco</th><th>Diferencia</th><th>Resultado</th></tr></thead><tbody>
+        ${amRow('Neto nómina del mes  vs  Provisión 210 (abonos)', N.netoMes, N.provision, '', N.found210?(N.cuadra?{t:'Cuadra',cls:'b-ok'}:{t:'Diferencia',cls:'b-alto'}):{t:'210 no localizada',cls:'b-alto'})}
+        ${amRow('Pago registrado (210 cargos)  vs  Pago en banco', N.pagoContable, N.pagoBanco, '', N.banco)}
+      </tbody></table></div>
+      <div class="panel-head" style="border-top:1px solid var(--line2)"><h3 style="font-size:13.5px">Asiento de nómina en la cuenta ${esc(N.cta210)}</h3><div class="desc">Provisión (abono) y pago (cargo) del mes · saldo debe quedar en $0</div>
+        <div class="tools"><span class="badge ${N.asientoSt.cls}">${esc(N.asientoSt.t)}</span></div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Concepto</th><th>Cargo (pago)</th><th>Abono (provisión)</th></tr></thead>
+      <tbody>${N.asiento.map(a=>`<tr><td>${esc(a.fecha)}</td><td><span class="badge ${a.leg==='Provisión'?'b-info':'b-grey'}">${esc(a.leg)}</span></td><td class="obs">${esc(a.concepto)}</td><td class="num">${a.car?money(a.car):'—'}</td><td class="num">${a.abo?money(a.abo):'—'}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Sin asiento localizado en la 210.</td></tr>'}
+      <tr style="background:var(--bg2);font-weight:600"><td colspan="3" class="strong">Saldo de la provisión (abono − cargo)</td><td class="num" colspan="2" style="text-align:right;color:${Math.abs(N.saldo210)<=1?'var(--ok)':'var(--alto)'}">${money(N.saldo210)} ${Math.abs(N.saldo210)<=1?'· provisionada y pagada':'· revisar'}</td></tr>
+      </tbody></table></div>
+      <div class="panel-head" style="border-top:1px solid var(--line2)"><h3 style="font-size:13.5px">Otros conceptos de nómina del mes</h3><div class="desc">Presencia en el auxiliar (informativo)</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Concepto</th><th>Registrado (auxiliar)</th><th>¿Existe?</th></tr></thead>
+      <tbody>${presRows}</tbody></table></div></div>`;
+
+  return `
+    ${verdict}
+    <div class="kpigrid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+      <div class="kpi"><div class="accentbar" style="background:${I.integra?'var(--ok)':'var(--alto)'}"></div><div class="top"><div class="name">Integridad de balanza</div></div><div class="big" style="color:${I.integra?'var(--ok)':'var(--alto)'};font-size:22px">${I.integra?'Íntegra':'Diferencias'}</div><div class="lbl">${I.breaks.length} ruptura(s)</div></div>
+      <div class="kpi"><div class="accentbar" style="background:${balDif?'var(--alto)':(balRev?'var(--med)':'var(--ok)')}"></div><div class="top"><div class="name">CFDI ↔ Balanza</div></div><div class="big" style="color:${balDif?'var(--alto)':'var(--ok)'}">${balDif}</div><div class="lbl">diferencia dura · ${balRev} por revisar</div></div>
+      <div class="kpi"><div class="accentbar" style="background:${bancoDif?'var(--alto)':(bancoRev?'var(--med)':'var(--ok)')}"></div><div class="top"><div class="name">CFDI ↔ Bancos</div></div><div class="big" style="color:${bancoDif?'var(--alto)':'var(--ok)'}">${bancoDif}</div><div class="lbl">diferencia dura · ${bancoRev} por revisar</div></div>
+      <div class="kpi"><div class="accentbar" style="background:var(--info)"></div><div class="top"><div class="name">CFDI con flujo bancario</div></div><div class="big">${matchRate.toFixed(0)}%</div><div class="lbl">${V.cfdiBanco.matched.length}/${V.cfdiBanco.total} localizados</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>1 · Integridad de la balanza</h3><div class="desc">¿Está cuadrada y son continuos los saldos?</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Prueba</th><th>Lado A</th><th>Lado B</th><th>Diferencia</th><th>Resultado</th></tr></thead><tbody>${intRows}</tbody></table></div>
+    </div>
+    ${breaksPanel}
+
+    <div class="panel">
+      <div class="panel-head"><h3>2 · Amarre CFDI registrados ↔ Balanza</h3><div class="desc">Comprobantes fiscales contra saldos contables (materialidad ${money0(M)})</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Concepto</th><th>CFDI</th><th>Balanza</th><th>Diferencia</th><th>Amarre</th><th>Cuentas / nota</th></tr></thead><tbody>${balRows}</tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>3 · Amarre CFDI ↔ Bancos</h3><div class="desc">Flujo de efectivo de comprobantes PUE contra movimientos bancarios</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Concepto</th><th>CFDI PUE</th><th>Bancos</th><th>Diferencia</th><th>Amarre</th><th>Nota</th></tr></thead><tbody>${bancoRows}</tbody></table></div>
+      <div class="panel-head" style="border-top:1px solid var(--line2)"><h3 style="font-size:13.5px">Comprobantes sin flujo bancario localizado</h3><div class="desc">${V.cfdiBanco.unmatched.length} de ${V.cfdiBanco.total} · normal en PPD</div>
+        <div class="tools"><input class="search" id="f_unmatch" placeholder="Buscar…"></div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Tipo</th><th>Contraparte</th><th>Método</th><th>Total</th><th>Nota</th></tr></thead>
+      <tbody id="tbody_unmatch">${unRows||'<tr><td colspan="5" class="empty">Todos los comprobantes tienen flujo localizado.</td></tr>'}</tbody></table></div>
+    </div>
+    ${nomPanel}`;
+}
+function viewLibroMayor(c){
+  const L=c.libro, I=L.integridad, VB=L.vsBalanza;
+  const amarra = I.cuadra && L.cuentasDif===0 && Math.abs(VB.difCar)<=1 && Math.abs(VB.difAbo)<=1;
+  const verdict = amarra
+    ? `<div class="semaforo ok" style="margin:0 0 18px"><span class="dot"></span><div>LIBRO MAYOR CUADRADO Y AMARRADO CON BALANZA<div class="sub">${L.movimientos} movimientos · ${L.cuentasOK} cuenta(s) conciliada(s) · Σ cargos = Σ abonos.</div></div></div>`
+    : `<div class="semaforo no" style="margin:0 0 18px"><span class="dot"></span><div>LIBRO MAYOR CON DIFERENCIAS<div class="sub">${L.cuentasDif} cuenta(s) no amarran con balanza · dif. partida doble ${money(I.dif)}.</div></div></div>`;
+
+  const recRows=L.cuentas.map(a=>`<tr class="${a.st.cls==='b-alto'?'crit':''}" data-riesgo="${esc(a.st.t)}" data-txt="${esc((a.code+' '+a.name).toLowerCase())}">
+    <td class="uuid">${esc(a.code)}</td><td class="strong">${esc(a.name)}</td><td class="num">${a.movs}</td>
+    <td class="num">${money(a.auxCar)}</td><td class="num">${a.balCar==null?'—':money(a.balCar)}</td>
+    <td class="num">${money(a.auxAbo)}</td><td class="num">${a.balAbo==null?'—':money(a.balAbo)}</td>
+    <td class="num strong">${a.difCar==null?'—':money(a.difCar)}</td><td class="num strong">${a.difAbo==null?'—':money(a.difAbo)}</td>
+    <td><span class="badge ${a.st.cls}">${esc(a.st.t)}</span></td></tr>`).join('');
+
+  const movRows=L.movs.map(m=>`<tr data-riesgo="" data-txt="${esc((m.code+' '+m.acc+' '+m.ref+' '+m.concepto).toLowerCase())}">
+    <td class="uuid">${esc(m.code)}</td><td>${esc(m.acc)}</td><td class="uuid">${esc(m.ref)}</td>
+    <td class="obs">${esc(m.concepto)}</td><td class="num">${m.car?money(m.car):'—'}</td><td class="num">${m.abo?money(m.abo):'—'}</td>
+    <td class="obs" style="font-family:var(--mono);font-size:11px">${esc(m.type)}</td></tr>`).join('');
+
+  return `
+    ${verdict}
+    <div class="kpigrid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+      <div class="kpi"><div class="accentbar" style="background:var(--info)"></div><div class="top"><div class="name">Movimientos</div></div><div class="big">${intfmt(L.movimientos)}</div><div class="lbl">en ${L.cuentas.length} cuentas</div></div>
+      <div class="kpi"><div class="accentbar" style="background:var(--ok)"></div><div class="top"><div class="name">Cuentas conciliadas</div></div><div class="big" style="color:var(--ok)">${L.cuentasOK}</div><div class="lbl">auxiliar = balanza</div></div>
+      <div class="kpi"><div class="accentbar" style="background:${L.cuentasDif?'var(--alto)':'var(--ok)'}"></div><div class="top"><div class="name">Con diferencia</div></div><div class="big" style="color:${L.cuentasDif?'var(--alto)':'var(--ok)'}">${L.cuentasDif}</div><div class="lbl">${L.auxSinBal} sin cuenta en balanza</div></div>
+      <div class="kpi"><div class="accentbar" style="background:${I.cuadra?'var(--ok)':'var(--alto)'}"></div><div class="top"><div class="name">Partida doble</div></div><div class="big" style="color:${I.cuadra?'var(--ok)':'var(--alto)'};font-size:22px">${I.cuadra?'Cuadra':'Descuadre'}</div><div class="lbl">Σ cargos = Σ abonos</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>Integridad del auxiliar · vs Balanza (totales)</h3><div class="desc">El libro mayor debe cuadrar en partida doble y coincidir con la balanza</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Prueba</th><th>Cargos</th><th>Abonos</th><th>Diferencia</th><th>Resultado</th></tr></thead><tbody>
+        <tr><td class="strong">Partida doble del auxiliar</td><td class="num">${money(I.sumCar)}</td><td class="num">${money(I.sumAbo)}</td><td class="num">${money(I.dif)}</td><td>${I.cuadra?'<span class="badge b-ok">Cuadra</span>':'<span class="badge b-alto">Descuadre</span>'}</td></tr>
+        <tr><td class="strong">Auxiliar vs Balanza (totales)</td><td class="num">${money(VB.auxTotCar)} / ${money(VB.balTotCar)}</td><td class="num">${money(VB.auxTotAbo)} / ${money(VB.balTotAbo)}</td><td class="num">${money(VB.difCar)} / ${money(VB.difAbo)}</td><td>${(Math.abs(VB.difCar)<=1&&Math.abs(VB.difAbo)<=1)?'<span class="badge b-ok">Amarra</span>':'<span class="badge b-alto">Diferencia</span>'}</td></tr>
+      </tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>Conciliación por cuenta · Auxiliar vs Balanza</h3><div class="desc">Movimientos del mes registrados en cada cuenta</div>
+        <div class="tools"><input class="search" id="f_lmrec" placeholder="Buscar cuenta…"><select class="filt" id="fr_lmrec"><option value="">Todos</option><option>Cuadra</option><option>Diferencia</option></select></div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Cuenta</th><th>Nombre</th><th>Movs</th><th>Aux Cargos</th><th>Bal Cargos</th><th>Aux Abonos</th><th>Bal Abonos</th><th>Dif Cargos</th><th>Dif Abonos</th><th>Estatus</th></tr></thead>
+      <tbody id="tbody_lmrec">${recRows||'<tr><td colspan="10" class="empty">Sin movimientos en el auxiliar.</td></tr>'}</tbody></table></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>Movimientos del Libro Mayor</h3><div class="desc">${L.movimientos} asientos · buscar por cuenta, referencia o concepto</div>
+        <div class="tools"><input class="search" id="f_lmmov" placeholder="Buscar movimiento…"></div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Cuenta</th><th>Nombre</th><th>Ref.</th><th>Concepto</th><th>Cargos</th><th>Abonos</th><th>Tipo</th></tr></thead>
+      <tbody id="tbody_lmmov">${movRows||'<tr><td colspan="7" class="empty">Sin movimientos.</td></tr>'}</tbody></table></div>
+    </div>`;
+}
+function viewChecklist(c){
+  const items=[
+    ['CFDI recibidos provisionados','Diferencias críticas revisadas', c.K.recibidos.pend===0],
+    ['CFDI emitidos contabilizados','Ingresos revisados', c.K.emitidos.pend===0],
+    ['Bancos conciliados','Cargos y abonos registrados', c.K.bancos.pend===0],
+    ['Complementos de pago','PPD/cobros/pagos revisados', c.K.compEmi.pend===0 && c.K.compRec.pend===0],
+    ['Balanza revisada','Saldos materialmente razonables', c.K.balanza.pend===0],
+    ['Provisiones de nómina','Sueldos, provisión y retenciones del mes', c.valid.nomina.provOK],
+    ['Nómina revisada','Recibos y provisión conciliados', c.K.nomina.pend===0],
+    ['Estados financieros','Autorización del responsable', c.aprobado],
+  ];
+  const rows=items.map(it=>`<tr><td class="strong">${it[0]}</td><td class="obs">${it[1]}</td>
+    <td>${it[2]?'<span class="badge b-ok">Concluido</span>':'<span class="badge b-med">Pendiente</span>'}</td></tr>`).join('');
+  return `<div class="panel">
+    <div class="panel-head"><h3>Checklist de Autorización de Cierre</h3><div class="desc">No emitir estados financieros sin concluir los puntos críticos</div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Actividad</th><th>Criterio</th><th>Estatus</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div style="padding:14px 18px;border-top:1px solid var(--line2)">Autorización: ${c.aprobado?'<span class="badge b-ok">Aprobado</span>':'<span class="badge b-alto">NO APROBADO — existen pendientes</span>'}</div>
+  </div>`;
+}
+function viewBitacora(c){
+  const findings=[];
+  c.recibidos.filter(r=>r.riesgo==='Alto').forEach(r=>findings.push(['CFDI recibidos',r.parte+' — '+r.estatus,r.total,'Alto']));
+  c.emitidos.filter(r=>r.riesgo==='Alto').forEach(r=>findings.push(['CFDI emitidos',r.parte+' — '+r.estatus,r.total,'Alto']));
+  c.bancos.filter(r=>r.riesgo==='Alto').forEach(r=>findings.push(['Bancos',r.beneficiario+' — '+r.estatus,r.importe,'Alto']));
+  [...c.compEmi,...c.compRec].filter(r=>r.estatus==='Revisar aplicación').forEach(r=>findings.push(['Complementos',r.parte+' — revisar aplicación',r.monto,'Medio']));
+  c.balanza.filter(x=>x.leaf&&x.alerta!=='OK').forEach(r=>findings.push(['Balanza',r.code+' '+r.nombre,Math.abs(r.saldo),'Medio']));
+  const O=c.obs;
+  O.negativos.forEach(a=>findings.push(['Balanza · negativo',a.code+' '+a.nombre,Math.abs(a.monto),'Alto']));
+  O.nombresRepetidos.forEach(g=>findings.push(['Nombre repetido',g.nombre+' ('+g.cuentas.map(x=>x.code).join(', ')+')',0,g.crossGroup?'Alto':'Medio']));
+  O.clienteProveedor.forEach(x=>findings.push(['Cliente = Proveedor',x.rfc+' '+x.cliente,0,'Alto']));
+  O.activoVsPasivo.forEach(x=>findings.push(['Activo = Pasivo',x.activo.code+' vs '+x.pasivo.code,x.monto,'Alto']));
+  const rows=findings.map((f,i)=>`<tr><td class="uuid">#${i+1}</td><td>${esc(f[0])}</td><td>${esc(f[1])}</td><td class="num">${money(f[2])}</td><td>${riesgoBadge(f[3])}</td><td class="obs">Pendiente de atención</td></tr>`).join('');
+  return `<div class="panel">
+    <div class="panel-head"><h3>Bitácora de Observaciones</h3><div class="desc">Hallazgos generados automáticamente por el motor de cruces (${findings.length})</div></div>
+    <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>Módulo</th><th>Hallazgo</th><th>Importe</th><th>Riesgo</th><th>Estatus</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="6" class="empty">Sin observaciones. Cierre limpio.</td></tr>'}</tbody></table></div></div>`;
+}
+function viewComparativo(){
+  const cl=Object.values(clients);
+  const head=`<tr><th>Cliente</th><th>Periodo</th><th>Críticos</th><th>Recibidos</th><th>Emitidos</th><th>Bancos</th><th>Compl.</th><th>Balanza</th><th>Importe observado</th><th>Estatus</th></tr>`;
+  const rows=cl.map(c=>{
+    const obs=Object.values(c.K).reduce((s,k)=>s+k.importe,0);
+    return `<tr class="cmp"><td class="cli">${esc(c.name)}</td><td>${esc(c.cfg.mes||'')} ${esc(c.cfg.ejercicio||'')}</td>
+      <td class="num" style="color:${c.criticos?'var(--alto)':'var(--ok)'}">${c.criticos}</td>
+      <td class="num">${c.K.recibidos.pend}</td><td class="num">${c.K.emitidos.pend}</td><td class="num">${c.K.bancos.pend}</td>
+      <td class="num">${c.K.compEmi.pend+c.K.compRec.pend}</td><td class="num">${c.K.balanza.pend}</td>
+      <td class="num">${money0(obs)}</td><td>${c.aprobado?'<span class="badge b-ok">Aprobado</span>':'<span class="badge b-alto">No aprobado</span>'}</td></tr>`;
+  }).join('');
+  return `<div class="panel">
+    <div class="panel-head"><h3>Comparativo de clientes</h3><div class="desc">${cl.length} cliente(s) cargado(s) · pendientes por módulo</div></div>
+    <div class="tbl-wrap"><table><thead>${head}</thead><tbody>${rows}</tbody></table></div></div>`;
+}
+function viewReglas(){
+  const R=[
+    ['Cuenta de registro','Cada CFDI, complemento y movimiento bancario se rastrea en el <code>Raw_Auxiliar</code> por su referencia (<code>F-</code>+serie+folio) y, en su defecto, por importe y nombre de la contraparte, para mostrar exactamente en qué cuenta quedó registrado.'],
+    ['Registrado / mal registrado / no registrado','Un recibido está <code>Registrado</code> si aparece en proveedor, gasto, inventario o costo; <code>Solo pago</code> si únicamente se ve en bancos (falta provisión); y <code>No registrado</code> si no aparece. Igual para emitidos contra ingreso/cliente.'],
+    ['Provisiones de nómina','Se valida que existan en el auxiliar del mes el gasto de sueldos, la provisión por pagar, las retenciones (ISR/IMSS) y el ISN, comparando contra los totales de los CFDI de nómina.'],
+    ['Clasificación por Uso CFDI','La clasificación esperada por Uso CFDI (catálogo <code>CAT_USO_CFDI</code>) orienta en qué cuenta debería estar cada recibido.'],
+    ['CFDI emitidos cancelados','Regla CTC: un cancelado es correcto cuando su efecto/provisión es $0.00. Si el importe aparece en el auxiliar, se marca <code>Cancelado con efecto</code> (riesgo Alto).'],
+    ['Bancos','Cada cargo/abono debe tener registro contable: se busca el importe en el auxiliar. Sin coincidencia → <code>No localizado</code>.'],
+    ['Complementos de pago','No provisionan gasto/ingreso; los vigentes quedan en <code>Revisar aplicación</code> hasta validar factura PPD y flujo bancario.'],
+    ['Balanza','Se marca para revisión toda cuenta de detalle cuyo |saldo neto| supere la <code>Materialidad</code> definida en <code>CONFIG</code>. Los grupos se excluyen del importe observado para no duplicar.'],
+    ['Semáforo de cierre','El cierre solo se aprueba si no hay pendientes críticos (riesgo Alto) en CFDI recibidos, emitidos y bancos.'],
+  ];
+  return `<div class="panel"><div class="panel-head"><h3>Reglas del motor de cruces</h3><div class="desc">Lógica transparente y ajustable vía el catálogo y CONFIG</div></div>
+    <div class="reglas">${R.map(r=>`<div class="rule"><h4>${r[0]}</h4><p>${r[1]}</p></div>`).join('')}</div></div>`;
+}
+
+/* ---------------- export ---------------- */
+function exportCurrent(){
+  const c=clients[currentId]; const wb=XLSX.utils.book_new();
+  const add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),name);
+  add('DASHBOARD',[['Cliente',c.name],['Periodo',(c.cfg.mes||'')+' '+(c.cfg.ejercicio||'')],['Materialidad',c.cfg.materialidad],
+    ['Estatus',c.aprobado?'APROBADO':'NO APROBADO'],[],
+    ['Módulo','Revisados','Pendientes','Importe observado','Riesgo'],
+    ...MODS.map(m=>[m.name,c.K[m.key].total,c.K[m.key].pend,c.K[m.key].importe,c.K[m.key].riesgo])]);
+  add('CFDI_RECIBIDOS',[['UUID','Estado','Fecha','Proveedor','RFC','Uso CFDI','Subtotal','IVA','Total','Cuenta registrada','Estatus','Riesgo','Observación'],
+    ...c.recibidos.map(r=>[r.uuid,r.estado,r.fecha,r.parte,r.rfc,r.uso,r.subtotal,r.iva,r.total,r.cuentaTxt,r.estatus,r.riesgo,r.obs])]);
+  add('CFDI_EMITIDOS',[['UUID','Estado','Fecha','Cliente','RFC','Uso CFDI','Subtotal','IVA','Total','Cuenta registrada','Estatus','Riesgo','Observación'],
+    ...c.emitidos.map(r=>[r.uuid,r.estado,r.fecha,r.parte,r.rfc,r.uso,r.subtotal,r.iva,r.total,r.cuentaTxt,r.estatus,r.riesgo,r.obs])]);
+  add('BANCOS',[['Fecha','Operación','Beneficiario','Folio','Egresos','Ingresos','Contrapartida','Estatus','Riesgo','Concepto'],
+    ...c.bancos.map(r=>[r.fecha,r.operacion,r.beneficiario,r.folio,r.egresos,r.ingresos,r.cuentaTxt,r.estatus,r.riesgo,r.concepto])]);
+  add('COMPLEMENTOS',[['Tipo','UUID','Estado','Fecha','Contraparte','Monto','Cuenta aplicación','Estatus'],
+    ...c.compEmi.map(r=>['Emitido',r.uuid,r.estado,r.fecha,r.parte,r.monto,r.cuentaTxt,r.estatus]),
+    ...c.compRec.map(r=>['Recibido',r.uuid,r.estado,r.fecha,r.parte,r.monto,r.cuentaTxt,r.estatus])]);
+  add('BALANZA',[['Cuenta','Nombre','Cargos','Abonos','Saldo neto','Alerta'],
+    ...c.balanza.map(r=>[r.code,r.nombre,r.car,r.abo,r.saldo,r.alerta])]);
+  add('NOMINA',[['Receptor','RFC','Fecha','Percepciones','Deducciones','Total','Estatus'],
+    ...c.nomina.map(r=>[r.receptor,r.rfc,r.fecha,r.perc,r.ded,r.total,r.estatus])]);
+  const V=c.valid;
+  add('VALIDADOR',[
+    ['Integridad de balanza', V.integridad.integra?'ÍNTEGRA':'CON DIFERENCIAS'],
+    ['Σ Cargos',V.integridad.sumCar,'Σ Abonos',V.integridad.sumAbo,'Dif',V.integridad.difMov],
+    ['Σ Deudor',V.integridad.sumD,'Σ Acreedor',V.integridad.sumA,'Dif',V.integridad.difSaldo],
+    ['Cuentas sin continuidad',V.integridad.breaks.length],[],
+    ['AMARRE CFDI vs BALANZA'],['Concepto','CFDI','Balanza','Diferencia','Amarre','Cuentas'],
+    ...V.cfdiBal.map(l=>[l.concepto,l.cfdi,l.bal,l.dif,l.st.t,l.cuentas]),[],
+    ['AMARRE CFDI vs BANCOS'],['Concepto','CFDI PUE','Bancos','Diferencia','Amarre'],
+    ...V.cfdiBanco.lines.map(l=>[l.concepto,l.cfdi,l.banco,l.dif,l.st.t]),
+    ['CFDI con flujo bancario',V.cfdiBanco.matched.length,'de',V.cfdiBanco.total],[],
+    ['NÓMINA DEL MES vs BALANZA 210', V.nomina.cuadra?'CUADRA':(V.nomina.found210?'DIFERENCIA':'210 NO LOCALIZADA')],
+    ['Mes',V.nomina.mesEtiqueta,'Recibos',V.nomina.recibosMes],
+    ['Neto nómina',V.nomina.netoMes,'Provisión 210 (abonos)',V.nomina.provision,'Diferencia',V.nomina.dif],
+    ['Pago registrado (210 cargos)',V.nomina.pagoContable,'Pago en banco',V.nomina.pagoBanco,'Registro vs banco',V.nomina.banco.t],
+    ['Cuenta 210',V.nomina.cta210,V.nomina.cta210nombre],
+    ['Asiento de nómina',V.nomina.asientoSt.t,'Saldo 210',V.nomina.saldo210],
+    ['Fecha','Movimiento','Concepto','Cargo (pago)','Abono (provisión)'],
+    ...V.nomina.asiento.map(a=>[a.fecha,a.leg,a.concepto,a.car,a.abo]),[],
+    ['Otros conceptos de nómina','Registrado','¿Existe?'],
+    ...V.nomina.presencia.map(p=>[p.concepto,p.mov,p.mov>0.5?'Sí':'No'])]);
+  const L=c.libro;
+  add('LIBRO_MAYOR',[['Conciliación auxiliar vs balanza', L.integridad.cuadra&&L.cuentasDif===0?'CUADRA':'REVISAR'],
+    ['Movimientos',L.movimientos,'Cuentas',L.cuentas.length,'Cuadran',L.cuentasOK,'Diferencias',L.cuentasDif],
+    ['Σ Cargos aux',L.integridad.sumCar,'Σ Abonos aux',L.integridad.sumAbo,'Dif',L.integridad.dif],[],
+    ['Cuenta','Nombre','Movs','Aux Cargos','Bal Cargos','Aux Abonos','Bal Abonos','Dif Cargos','Dif Abonos','Estatus'],
+    ...L.cuentas.map(a=>[a.code,a.name,a.movs,a.auxCar,a.balCar,a.auxAbo,a.balAbo,a.difCar,a.difAbo,a.st.t])]);
+  add('LIBRO_MAYOR_MOVS',[['Cuenta','Nombre','Ref','Concepto','Cargos','Abonos','Tipo'],
+    ...L.movs.map(m=>[m.code,m.acc,m.ref,m.concepto,m.car,m.abo,m.type])]);
+  const O=c.obs;
+  add('OBSERVACIONES',[['OBSERVACIONES DE BALANZA','Total',O.total],[],
+    ['Saldos en negativo / naturaleza invertida'],['Cuenta','Nombre','Naturaleza','Saldo negativo'],
+    ...O.negativos.map(a=>[a.code,a.nombre,a.nat,a.monto]),[],
+    ['Cuentas con el mismo nombre'],['Nombre','Cuentas','Alcance'],
+    ...O.nombresRepetidos.map(g=>[g.nombre,g.cuentas.map(x=>x.code+' '+x.type).join(' | '),g.crossGroup?'Grupos distintos':'Mismo grupo']),[],
+    ['Mismo tercero Cliente y Proveedor'],['RFC','Cliente','Proveedor'],
+    ...O.clienteProveedor.map(x=>[x.rfc,x.cliente,x.proveedor]),[],
+    ['Saldos que coinciden Activo vs Pasivo'],['Importe','Cuenta activo','Nombre','Cuenta pasivo','Nombre'],
+    ...O.activoVsPasivo.map(x=>[x.monto,x.activo.code,x.activo.nombre,x.pasivo.code,x.pasivo.nombre])]);
+  XLSX.writeFile(wb,'Cruces_'+c.name.replace(/[^\w]+/g,'_')+'.xlsx');
+}
+</script>
+</body>
+</html>
